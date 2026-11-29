@@ -6,7 +6,8 @@
 		"types": ["bun"],
 		"paths": {
 			"ata-nestjs": ["./src/index.ts"],
-			"ata-nestjs/config": ["./src/config.ts"]
+			"ata-nestjs/config": ["./src/config.ts"],
+			"ata-nestjs/testing": ["./src/testing.ts"]
 		},
 		"experimentalDecorators": true,
 		"emitDecoratorMetadata": true,

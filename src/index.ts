@@ -16,7 +16,7 @@ export {
 	Param,
 	Query,
 } from './decorators/params';
-export { AtaDTO } from './dto/ata-dto';
+export { AtaDTO, type AtaDTOClass, dto } from './dto/ata-dto';
 export {
 	IntersectionType,
 	OmitType,
@@ -34,8 +34,10 @@ export { AtaValidationException } from './errors/validation.exception';
 export { AtaModule } from './module/ata.module';
 export { AtaPipe } from './pipes/ata.pipe';
 export { AtaGlobalPipe } from './pipes/global.pipe';
+export { type AtaReportRow, AtaReporter } from './report/reporter';
 export { ATA_RETURNS, Returns } from './response/returns';
 export type { AtaParamDecorator } from './types/decorators';
+export type { AtaInfer } from './types/infer';
 export type {
 	AtaError,
 	AtaErrorFormat,

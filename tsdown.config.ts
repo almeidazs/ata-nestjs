@@ -10,6 +10,7 @@ export default defineConfig({
 	entry: {
 		config: 'src/config.ts',
 		index: 'src/index.ts',
+		testing: 'src/testing.ts',
 	},
 	fixedExtension: false,
 	format: ['esm', 'cjs'],
