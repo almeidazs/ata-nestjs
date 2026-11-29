@@ -19,12 +19,12 @@ export interface AtaValidationOptions {
 	/** Coerce strings into the schema's primitive types (`"42"` -> `42`, `"true"` -> `true`). */
 	coerce?: boolean;
 	/**
-	 * What to do with root properties the schema does not declare.
-	 * Applies only when the schema has `properties` and does not set `additionalProperties` or `patternProperties` itself;
-	 * nested objects follow their own schema.
+	 * What to do with properties an object does not declare, at every depth: the root, nested objects, array items
+	 * and tuple items. Applies to objects with `properties` that do not set `additionalProperties` or
+	 * `patternProperties` themselves; objects inside `anyOf`, `oneOf`, `allOf` or behind `$ref` keep their own rules.
 	 *
 	 * - `'allow'`: keep them.
-	 * - `'strip'`: remove them.
+	 * - `'strip'`: remove them; the result is a copy, the input is not modified.
 	 * - `'reject'`: fail with an `additionalProperties` error.
 	 */
 	additional?: 'allow' | 'strip' | 'reject';

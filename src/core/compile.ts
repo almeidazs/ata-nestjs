@@ -5,8 +5,9 @@ import { AtaValidationException } from '../errors/validation.exception';
 import type { Runner, Schema } from '../types/compile';
 import type { AtaError, AtaErrorMeta } from '../types/errors';
 import type { AtaModuleOptions, AtaValidationOptions } from '../types/options';
+import { assignOwn, type Copier, createCopier, createInstancer } from './copy';
 import { resolveOptions } from './options';
-import { createPicker } from './pick';
+import { closeAll, isStrippable, openAll } from './shape';
 
 type Record_ = Record<string, unknown>;
 
@@ -31,30 +32,61 @@ const arrayWrapper = (keys: string[]) => {
 	};
 };
 
+/**
+ * Turns a validated object into an instance of the DTO class, when the strip copy did not already.
+ * Request objects come with any prototype (`null` from Express's query parser, a bare one from Fastify's), so any
+ * non-array object qualifies. Copying into `Object.create(proto)` is ~3.4x faster on Node than `Object.setPrototypeOf`,
+ * which also deoptimizes the object.
+ */
+const instanceOf =
+	(proto: object): Copier =>
+	(value) =>
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		Object.getPrototypeOf(value) !== proto
+			? assignOwn(Object.create(proto) as object, value)
+			: value;
+
+/**
+ * Compiles a schema and its resolved options into the function a pipe calls per request.
+ *
+ * @param dto `AtaDTO` class the parameter is typed with; the result is an instance of it.
+ */
 export const compile = (
 	schema: object,
 	route: AtaValidationOptions | undefined,
 	module: AtaModuleOptions | undefined,
 	meta: AtaErrorMeta,
+	dto?: { prototype: object },
 ): Runner => {
 	const opts = resolveOptions(meta.type, module, route);
 	const { field } = meta;
 	const target = schema as Schema;
-	// `additional` applies only when the schema has properties and does not decide on unknown keys itself.
-	const closable =
-		opts.additional !== 'allow' &&
-		target.properties !== undefined &&
-		target.additionalProperties === undefined &&
-		target.patternProperties === undefined;
-	const closed = closable
-		? { ...target, additionalProperties: false }
-		: target;
-	// 'strip' validates the open schema and copies the declared keys; 'reject' validates the closed one.
-	const pick =
-		closable && opts.additional === 'strip'
-			? createPicker(target)
+	const strip = opts.additional === 'strip';
+	const copy = strip ? createCopier(target, dto?.prototype) : undefined;
+	// 'strip' validates with every object open and copies the declared keys. Without a copier (a declared
+	// `__proto__`, or nothing to strip) and for 'reject', every open object is closed; ata deletes what 'strip' drops.
+	const own = copy
+		? openAll(target)
+		: opts.additional === 'allow'
+			? target
+			: closeAll(target);
+	// A copied root object is created with the DTO prototype already.
+	const copyMakesInstance = copy !== undefined && isStrippable(target);
+	const instance =
+		dto && !copyMakesInstance
+			? (createInstancer(
+					copy ? target : own,
+					dto.prototype,
+					// A root 'reject' closed cannot carry unknown keys; anything else may.
+					copy !== undefined || own.additionalProperties !== false,
+				) ?? instanceOf(dto.prototype))
 			: undefined;
-	const own = pick ? target : closed;
+	const finish: Copier | undefined =
+		copy && instance
+			? (value) => instance(copy(value))
+			: (instance ?? copy);
 	const factory = module?.errors?.exceptionFactory;
 	const hasDefaults = JSON.stringify([schema, module?.schemas]).includes(
 		'"default"',
@@ -63,21 +95,23 @@ export const compile = (
 	const verdictOnly =
 		opts.errors === 'none' &&
 		!opts.coerce &&
-		opts.additional !== 'strip' &&
+		!strip &&
+		!dto &&
 		!hasDefaults;
 
 	// `prefix` goes before every error path; `rootPath` replaces an empty one.
 	const build = (
 		root: Schema,
 		prefix: string,
-		rootPath = prefix,
-		picker?: typeof pick,
+		rootPath: string,
+		after: Copier | undefined,
 	): Runner => {
 		const validator = new Validator(root, {
 			abortEarly: opts.errors === 'none',
 			coerceTypes: opts.coerce,
 			formats: module?.formats,
-			removeAdditional: opts.additional === 'strip',
+			// Only reaches closed objects the copier does not walk (inside anyOf, oneOf, $ref...).
+			removeAdditional: strip,
 			schemas: module?.schemas,
 		});
 		const properties = root.properties as Record_ | undefined;
@@ -152,23 +186,20 @@ export const compile = (
 
 					const result = validator.validate(value);
 
-					if (result.valid) {
-						return picker
-							? picker(result.data as Record_)
-							: result.data;
-					}
+					if (result.valid)
+						return after ? after(result.data) : result.data;
 
 					throw fail(result.errors);
 				};
 	};
 
-	if (!field) return build(own, '', '', pick);
+	if (!field) return build(own, '', '', finish);
 
 	// ata coerces properties, not a scalar root, and applies `default` and `required` to properties:
 	// those cases validate the field as `{ [field]: value }`.
 	const wrapped = build(
 		{
-			properties: { [field]: closed },
+			properties: { [field]: own },
 			required: (schema as { [OPTIONAL]?: true })[OPTIONAL]
 				? []
 				: [field],
@@ -176,18 +207,22 @@ export const compile = (
 		},
 		'',
 		`/${field}`,
+		undefined,
 	);
 	// `{ [field]: undefined }` would count as present for defaults and missing for `required`.
-	const viaWrapper: Runner = (value) =>
-		(wrapped(value === undefined ? {} : { [field]: value }) as Record_)[
-			field
-		];
+	const viaWrapper: Runner = (value) => {
+		const out = (
+			wrapped(value === undefined ? {} : { [field]: value }) as Record_
+		)[field];
+
+		return finish ? finish(out) : out;
+	};
 	const scalarCoercion =
 		opts.coerce && target.type !== 'string' && target.type !== 'object';
 
 	if (scalarCoercion) return viaWrapper;
 
-	const direct = build(own, `/${field}`, `/${field}`, pick);
+	const direct = build(own, `/${field}`, `/${field}`, finish);
 
 	return (value) => (value === undefined ? viaWrapper(value) : direct(value));
 };
