@@ -13,6 +13,9 @@ export const ATA_OPTIONS = Symbol('ATA_OPTIONS');
 /** Static key under which an `AtaDTO` class stores its schema. */
 export const ATA_SCHEMA = Symbol.for('ata-nestjs/schema');
 
+/** Marks the stand-in parameter type of an `AtaDTO` parameter that has its own inline schema; the global pipe skips it. */
+export const ATA_INLINE = Symbol.for('ata-nestjs/inline');
+
 /** Validation options used when neither the decorator nor the module sets one. */
 export const LIB_DEFAULTS: Record<AtaSource, Required<AtaValidationOptions>> = {
 	body: {

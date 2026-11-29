@@ -7,7 +7,10 @@ import { ATA_SCHEMA } from '../constants';
  * and the schema is available as `static schema`.
  *
  * Parameters typed with the class are validated by `AtaGlobalPipe` (`@Body()`, `@Query()`, `@Param()`)
- * or by `@Headers()` itself.
+ * or by `@Headers()` itself, and receive an instance of the class: `body instanceof CreateUserDTO`, methods and
+ * getters work. The constructor does not run, so field initializers do not apply; nested objects stay plain.
+ *
+ * Derive DTOs with `PartialType`, `PickType`, `OmitType` and `IntersectionType`.
  *
  * @param schema JSON Schema built with `t` or `defineSchema`.
  *

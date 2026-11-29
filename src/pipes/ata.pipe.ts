@@ -16,6 +16,18 @@ import type {
 } from '../types/options';
 
 const cache = new WeakMap<object, Map<string, Type<PipeTransform>>>();
+const dtoIds = new WeakMap<object, number>();
+let nextDtoId = 0;
+
+const dtoId = (dto: object | undefined) => {
+	if (!dto) return undefined;
+
+	let id = dtoIds.get(dto);
+
+	if (id === undefined) dtoIds.set(dto, (id = nextDtoId++));
+
+	return id;
+};
 
 /**
  * Creates an injectable pipe class that validates against `schema`. The decorators call it for you;
@@ -27,6 +39,7 @@ const cache = new WeakMap<object, Map<string, Type<PipeTransform>>>();
  * @param options Overrides the module and library defaults for this pipe.
  * @param source Which defaults apply. Defaults to `'body'`.
  * @param field Validates a single field: errors point at `/field` and coercion applies to the value.
+ * @param dto `AtaDTO` class the parameter is typed with: the result is an instance of it.
  *
  * @example
  * ```ts
@@ -38,8 +51,9 @@ export const AtaPipe = (
 	options?: AtaValidationOptions,
 	source: AtaSource = 'body',
 	field?: string,
+	dto?: { prototype: object },
 ): Type<PipeTransform> => {
-	const key = JSON.stringify([options, source, field]);
+	const key = JSON.stringify([options, source, field, dtoId(dto)]);
 	let bySchema = cache.get(schema);
 
 	if (!bySchema) cache.set(schema, (bySchema = new Map()));
@@ -55,10 +69,13 @@ export const AtaPipe = (
 		constructor(
 			@Optional() @Inject(ATA_OPTIONS) module?: AtaModuleOptions,
 		) {
-			this.run = compile(schema, options, module, {
-				field,
-				type: source,
-			});
+			this.run = compile(
+				schema,
+				options,
+				module,
+				{ field, type: source },
+				dto,
+			);
 		}
 
 		transform(value: unknown) {
