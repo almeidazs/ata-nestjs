@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import autocannon from 'autocannon';
 
 import { baseline, CONTENDERS } from './contenders';
-import { environment, RESULTS_DIR } from './shared/env';
+import { environment, RESULTS_DIR, resultFile } from './shared/env';
 import { type Scenario, SCENARIOS } from './shared/scenarios';
 import { median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
@@ -161,7 +161,7 @@ const main = async () => {
 	].join('\n');
 
 	mkdirSync(RESULTS_DIR, { recursive: true });
-	writeFileSync(join(RESULTS_DIR, 'http.md'), report);
+	writeFileSync(join(RESULTS_DIR, resultFile('http')), report);
 	console.log(report);
 };
 

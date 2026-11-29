@@ -31,7 +31,7 @@ import {
 import { map, of } from 'rxjs';
 import { z } from 'zod';
 
-import { environment, RESULTS_DIR } from './shared/env';
+import { environment, RESULTS_DIR, resultFile } from './shared/env';
 import { measure, median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
 
@@ -296,7 +296,7 @@ const main = () => {
 	].join('\n');
 
 	mkdirSync(RESULTS_DIR, { recursive: true });
-	writeFileSync(join(RESULTS_DIR, 'returns.md'), report);
+	writeFileSync(join(RESULTS_DIR, resultFile('returns')), report);
 	console.log(report);
 };
 

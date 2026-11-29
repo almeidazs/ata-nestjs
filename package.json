@@ -77,7 +77,10 @@
 		"bench:verify": "bun run bench:build && node benchmark/.out/verify.js",
 		"test:bun": "bun --bun vitest run",
 		"test:matrix": "bun run scripts/test-matrix.ts",
-		"bench:returns": "bun run bench:build && node benchmark/.out/returns.js"
+		"bench:returns": "bun run bench:build && node benchmark/.out/returns.js",
+		"bench:bun": "bun run bench:build && bun benchmark/.out/pipes.js",
+		"bench:http:bun": "bun run bench:build && bun benchmark/.out/http.js",
+		"bench:returns:bun": "bun run bench:build && bun benchmark/.out/returns.js"
 	},
 	"devDependencies": {
 		"@commitlint/config-conventional": "^21.1.0",

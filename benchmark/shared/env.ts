@@ -14,11 +14,19 @@ const versionOf = (name: string) => {
 		.version;
 };
 
+const bun = (process.versions as { bun?: string }).bun;
+
+/** The runtime the benchmark runs on: Bun reports a Node.js `process.version` too, so check it first. */
+export const RUNTIME = bun ? `Bun ${bun}` : `Node.js ${process.version}`;
+
+/** Report file for this runtime: `pipes.md` on Node.js, `pipes.bun.md` on Bun. */
+export const resultFile = (name: string) => `${name}${bun ? '.bun' : ''}.md`;
+
 /** Markdown lines describing the machine and the measured package versions. */
 export const environment = (packages: string[]) => [
 	`- CPU: ${cpus()[0]?.model.trim()} (${cpus().length} threads), ${Math.round(totalmem() / 2 ** 30)} GB RAM`,
 	`- OS: ${platform()} ${release()}`,
-	`- Node.js ${process.version}`,
+	`- ${RUNTIME}`,
 	`- ${[...new Set(['@nestjs/core', '@nestjs/platform-express', ...packages])]
 		.map((name) => `${name}@${versionOf(name)}`)
 		.join(', ')}`,

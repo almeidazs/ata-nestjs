@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { CONTENDERS, contender as findContender } from './contenders';
 import { metadataFor } from './shared/contender';
-import { environment, RESULTS_DIR } from './shared/env';
+import { environment, RESULTS_DIR, resultFile } from './shared/env';
 import { SCENARIOS } from './shared/scenarios';
 import { measure, median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
@@ -105,7 +105,7 @@ const main = async () => {
 	].join('\n');
 
 	mkdirSync(RESULTS_DIR, { recursive: true });
-	writeFileSync(join(RESULTS_DIR, 'pipes.md'), report);
+	writeFileSync(join(RESULTS_DIR, resultFile('pipes')), report);
 	console.log(report);
 };
 

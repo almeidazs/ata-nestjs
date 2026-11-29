@@ -15,12 +15,16 @@ ata-nestjs against the validation setups NestJS apps actually use, doing the sam
 bun run bench          # pipe cost per call      -> results/pipes.md
 bun run bench:http     # requests per second     -> results/http.md
 bun run bench:returns  # @Returns serialization  -> results/returns.md
+
+bun run bench:bun          # the same on Bun     -> results/pipes.bun.md
+bun run bench:http:bun     #                     -> results/http.bun.md
+bun run bench:returns:bun  #                     -> results/returns.bun.md
 bun run bench:verify   # parity check only
 ```
 
 `bench:http` reads `BENCH_DURATION` (seconds, default 4), `BENCH_WARMUP` (1), `BENCH_CONNECTIONS` (50) and `BENCH_ROUNDS` (3); `bench` reads `BENCH_ROUNDS` (3).
 
-Everything runs on Node.js, the runtime Nest apps ship on, against the built package (`dist/`), not the sources.
+Everything runs against the built package (`dist/`), not the sources, on Node.js or Bun: the same compiled benchmark, so the two reports compare directly. The README quotes Bun.
 
 ## Scenarios
 
