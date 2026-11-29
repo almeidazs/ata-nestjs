@@ -4,6 +4,7 @@ node_modules
 # output
 out
 dist
+benchmark/.out
 *.tgz
 
 # code coverage
