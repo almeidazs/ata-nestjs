@@ -40,10 +40,57 @@ jobs:
             - name: Test
               run: bun run test
 
+    compat:
+        name: Nest ${{ matrix.nest }} + ${{ matrix.adapter }} on ${{ matrix.runtime }}
+        runs-on: ubuntu-latest
+
+        strategy:
+            fail-fast: false
+            matrix:
+                nest: ['10', '11']
+                adapter: [express, fastify]
+                runtime: [node, bun]
+
+        env:
+            ADAPTER: ${{ matrix.adapter }}
+            NEST_MAJOR: ${{ matrix.nest }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v5
+
+            - name: Setup Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: .bun-version
+
+            - name: Setup Node
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Install Nest 10
+              if: matrix.nest == '10'
+              working-directory: tests/compat/nest10
+              run: |
+                  bun install --frozen-lockfile
+                  echo "NEST_DIR=$PWD/node_modules" >> "$GITHUB_ENV"
+
+            - name: Test on Node.js
+              if: matrix.runtime == 'node'
+              run: bun run test
+
+            - name: Test on Bun
+              if: matrix.runtime == 'bun'
+              run: bun run test:bun
+
     package:
         name: Package validation
         runs-on: ubuntu-latest
-        needs: [quality]
+        needs: [quality, compat]
 
         steps:
             - name: Checkout

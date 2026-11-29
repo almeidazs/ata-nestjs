@@ -30,4 +30,4 @@ pre-push:
         types:
             run: bun run check:types
         test:
-            run: bun run test
+            run: bun run test:matrix
