@@ -1,6 +1,7 @@
 /** Your current version of [ata-nestjs](https://www.npmjs.com/package/ata-nestjs) */
 export const version = '0.0.0';
 
+// `t`, `defineSchema` and `Infer` keep ata-validator's own documentation.
 export { defineSchema, type Infer } from 'ata-validator';
 export { t } from 'ata-validator/t';
 

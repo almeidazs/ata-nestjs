@@ -23,8 +23,33 @@ const { ConfigurableModuleClass, OPTIONS_TYPE } =
 		}))
 		.build();
 
+/**
+ * Global module that configures validation once for the whole app.
+ *
+ * - `forRoot(options?)`: static {@link AtaModuleOptions}.
+ * - `forRootAsync({ imports, inject, useFactory })`: options from a factory, e.g. read from `ConfigService`.
+ *
+ * Both accept `globalPipe: true` to register {@link AtaGlobalPipe}, which validates parameters typed with an `AtaDTO` class.
+ * It stays outside the async factory because it decides which providers are registered.
+ *
+ * The module is optional: without it, decorators use the library defaults.
+ *
+ * @example
+ * ```ts
+ * @Module({
+ * 	imports: [
+ * 		AtaModule.forRoot({
+ * 			globalPipe: true,
+ * 			defaults: { query: { additional: 'strip' } },
+ * 		}),
+ * 	],
+ * })
+ * export class AppModule {}
+ * ```
+ */
 @Module({})
 export class AtaModule extends ConfigurableModuleClass {
+	/** Configures validation with static options. */
 	static override forRoot(options: typeof OPTIONS_TYPE = {}) {
 		return super.forRoot(options);
 	}

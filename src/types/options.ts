@@ -2,22 +2,57 @@ import type { FormatChecker } from 'ata-validator';
 
 import type { AtaExceptionFactory } from './errors';
 
+/** Request source a schema validates. */
 export type AtaSource = 'body' | 'query' | 'params' | 'headers';
 
+/**
+ * How a value is validated. Precedence: decorator > `defaults[source]` in the module > library default.
+ *
+ * | Option            | body    | query    | params  | headers |
+ * | ----------------- | ------- | -------- | ------- | ------- |
+ * | `coerce`          | `false` | `true`   | `true`  | `true`  |
+ * | `additional`      | `strip` | `reject` | `allow` | `allow` |
+ * | `arrayFromSingle` | `false` | `true`   | `false` | `false` |
+ * | `errors`          | `all`   | `all`    | `all`   | `all`   |
+ */
 export interface AtaValidationOptions {
-	/** Coerce strings into the schema's primitive types (`"42"` -> `42`). */
+	/** Coerce strings into the schema's primitive types (`"42"` -> `42`, `"true"` -> `true`). */
 	coerce?: boolean;
-	/** What to do with root properties the schema does not declare. */
+	/**
+	 * What to do with root properties the schema does not declare.
+	 * Applies only when the schema has `properties` and does not set `additionalProperties` or `patternProperties` itself;
+	 * nested objects follow their own schema.
+	 *
+	 * - `'allow'`: keep them.
+	 * - `'strip'`: remove them.
+	 * - `'reject'`: fail with an `additionalProperties` error.
+	 */
 	additional?: 'allow' | 'strip' | 'reject';
-	/** Wrap a single value into an array for root properties typed as array. */
+	/** Wrap a single value into an array for root properties typed as `array` (`?tag=a` -> `{ tag: ['a'] }`). */
 	arrayFromSingle?: boolean;
-	/** How much error detail the 400 response carries. */
+	/**
+	 * How much error detail the 400 response carries.
+	 *
+	 * - `'all'`: every error.
+	 * - `'first'`: only the first error.
+	 * - `'none'`: `errors: []`; skips error collection and, without coercion, stripping or defaults, uses ata's boolean fast path.
+	 */
 	errors?: 'all' | 'first' | 'none';
 }
 
+/** Options for `AtaModule.forRoot` and the factory of `AtaModule.forRootAsync`. */
 export interface AtaModuleOptions {
+	/** Validation options per request source; override the library defaults. */
 	defaults?: Partial<Record<AtaSource, AtaValidationOptions>>;
-	errors?: { format?: 'ata'; exceptionFactory?: AtaExceptionFactory };
+	/** How validation failures are reported. */
+	errors?: {
+		/** Shape of the 400 response. Only `'ata'` for now. */
+		format?: 'ata';
+		/** Replaces `AtaValidationException`; see {@link AtaExceptionFactory}. */
+		exceptionFactory?: AtaExceptionFactory;
+	};
+	/** Schemas available to `$ref`, by `$id`. */
 	schemas?: Record<string, object> | object[];
+	/** Custom `format` checkers, e.g. `{ cpf: (value) => isCpf(value) }`. */
 	formats?: Record<string, FormatChecker>;
 }

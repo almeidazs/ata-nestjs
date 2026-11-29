@@ -17,7 +17,22 @@ import type {
 
 const cache = new WeakMap<object, Map<string, Type<PipeTransform>>>();
 
-/** Builds (once per schema + options) an injectable pipe class that validates with ata. */
+/**
+ * Creates an injectable pipe class that validates against `schema`. The decorators call it for you;
+ * use it directly to combine with other pipes or with Nest's own decorators.
+ *
+ * The class is cached per schema and options, and the validator is compiled once, when Nest instantiates the pipe.
+ *
+ * @param schema JSON Schema built with `t` or `defineSchema`.
+ * @param options Overrides the module and library defaults for this pipe.
+ * @param source Which defaults apply. Defaults to `'body'`.
+ * @param field Validates a single field: errors point at `/field` and coercion applies to the value.
+ *
+ * @example
+ * ```ts
+ * @Query('page', AtaPipe(t.integer(), undefined, 'query', 'page')) page: number
+ * ```
+ */
 export const AtaPipe = (
 	schema: object,
 	options?: AtaValidationOptions,

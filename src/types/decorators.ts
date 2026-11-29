@@ -3,8 +3,13 @@ import type { JSONSchema } from 'ata-validator';
 
 import type { AtaValidationOptions } from './options';
 
+/** A pipe class, as accepted by Nest's parameter decorators. */
 export type PipeType = Type<PipeTransform>;
 
+/**
+ * Signature shared by `Body`, `Query`, `Param` and `Headers`.
+ * Without a schema it behaves like the Nest decorator.
+ */
 export interface AtaParamDecorator {
 	/** Whole source; validated by the global pipe when typed with an `AtaDTO`. */
 	(): ParameterDecorator;

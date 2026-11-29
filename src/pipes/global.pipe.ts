@@ -17,7 +17,12 @@ const SOURCES: Partial<Record<ArgumentMetadata['type'], AtaSource>> = {
 	query: 'query',
 };
 
-/** Validates parameters typed with an `AtaDTO` class; leaves everything else untouched. */
+/**
+ * Validates `@Body()`, `@Query()` and `@Param()` parameters typed with an `AtaDTO` class and leaves everything else
+ * untouched, so it can run alongside class-validator's `ValidationPipe`.
+ *
+ * Registered by `AtaModule.forRoot({ globalPipe: true })`. Needs `emitDecoratorMetadata` to read the parameter type.
+ */
 @Injectable()
 export class AtaGlobalPipe implements PipeTransform {
 	private readonly runners = new WeakMap<object, Map<string, Runner>>();
