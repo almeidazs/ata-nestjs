@@ -17,6 +17,12 @@ export {
 	Query,
 } from './decorators/params';
 export { AtaDTO } from './dto/ata-dto';
+export {
+	IntersectionType,
+	OmitType,
+	PartialType,
+	PickType,
+} from './dto/mapped-types';
 export { AtaValidationException } from './errors/validation.exception';
 export { AtaModule } from './module/ata.module';
 export { AtaPipe } from './pipes/ata.pipe';
