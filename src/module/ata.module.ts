@@ -1,9 +1,15 @@
 import { ConfigurableModuleBuilder, Module } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE, HttpAdapterHost } from '@nestjs/core';
+import {
+	APP_FILTER,
+	APP_PIPE,
+	DiscoveryModule,
+	HttpAdapterHost,
+} from '@nestjs/core';
 
 import { ATA_OPTIONS } from '../constants';
 import { AtaInertFilter, AtaProblemFilter } from '../errors/problem.filter';
 import { AtaGlobalPipe } from '../pipes/global.pipe';
+import { AtaReporter } from '../report/reporter';
 import type { AtaModuleOptions } from '../types/options';
 
 const { ConfigurableModuleClass, OPTIONS_TYPE } =
@@ -13,10 +19,12 @@ const { ConfigurableModuleClass, OPTIONS_TYPE } =
 		.setClassMethodName('forRoot')
 		.setExtras({ globalPipe: false }, (definition, { globalPipe }) => ({
 			...definition,
-			exports: [...(definition.exports ?? []), ATA_OPTIONS],
 			global: true,
+			imports: [...(definition.imports ?? []), DiscoveryModule],
+			exports: [...(definition.exports ?? []), ATA_OPTIONS, AtaReporter],
 			providers: [
 				...(definition.providers ?? []),
+				AtaReporter,
 				...(globalPipe
 					? [{ provide: APP_PIPE, useClass: AtaGlobalPipe }]
 					: []),

@@ -56,6 +56,11 @@ export interface AtaModuleOptions {
 		/** Replaces `AtaValidationException`; see {@link AtaExceptionFactory}. */
 		exceptionFactory?: AtaExceptionFactory;
 	};
+	/**
+	 * Logs, at bootstrap, the table of every validated value per route and the engine ata runs for it. Warnings (a
+	 * schema on the slower interpreter, an `AtaDTO` parameter no global pipe validates) are logged either way.
+	 */
+	report?: boolean;
 	/** Defaults for `@Returns`. */
 	returns?: AtaReturnsOptions;
 	/** Schemas available to `$ref`, by `$id`. */

@@ -6,8 +6,9 @@ import {
 	type Type,
 } from '@nestjs/common';
 
-import { ATA_OPTIONS } from '../constants';
+import { ATA_OPTIONS, ATA_PIPE } from '../constants';
 import { compile } from '../core/compile';
+import type { DtoClass } from '../core/copy';
 import type { Runner } from '../types/compile';
 import type {
 	AtaModuleOptions,
@@ -51,7 +52,7 @@ export const AtaPipe = (
 	options?: AtaValidationOptions,
 	source: AtaSource = 'body',
 	field?: string,
-	dto?: { prototype: object },
+	dto?: DtoClass,
 ): Type<PipeTransform> => {
 	const key = JSON.stringify([options, source, field, dtoId(dto)]);
 	let bySchema = cache.get(schema);
@@ -64,6 +65,9 @@ export const AtaPipe = (
 
 	@Injectable()
 	class Pipe implements PipeTransform {
+		/** What the bootstrap report reads from the route's metadata. */
+		static readonly [ATA_PIPE] = { field, schema, source };
+
 		private readonly run: Runner;
 
 		constructor(
