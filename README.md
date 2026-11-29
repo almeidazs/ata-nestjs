@@ -114,7 +114,9 @@ Precedence: decorator > `defaults[source]` in the module > library default.
 
 ## Errors
 
-Invalid input throws `AtaValidationException` (a `BadRequestException`):
+Invalid input throws `AtaValidationException` (a `BadRequestException`). `AtaModule.forRoot({ errors: { format } })` picks the body:
+
+**`'ata'`** (default)
 
 ```json
 {
@@ -125,9 +127,75 @@ Invalid input throws `AtaValidationException` (a `BadRequestException`):
 }
 ```
 
-With `errors: 'none'`, `errors` is `[]`. Single-field paths start with the field name (`/id`).
+**`'problem+json'`** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), served as `application/problem+json` with `instance` set to the request path. `errors.problemType` sets `type` (default `about:blank`).
+
+```json
+{
+	"type": "https://api.example.com/problems/validation",
+	"title": "Bad Request",
+	"status": 400,
+	"detail": "Validation failed",
+	"instance": "/users",
+	"errors": [{ "code": "ATA3009", "path": "/email", "message": "must match format \"email\"", "keyword": "format" }]
+}
+```
+
+**`'class-validator'`**, the shape of Nest's `ValidationPipe`, to switch without touching clients:
+
+```json
+{ "statusCode": 400, "message": ["email must match format \"email\"", "items.0.sku must be string"], "error": "Bad Request" }
+```
+
+With `errors: 'none'`, the list is empty. Single-field paths start with the field name (`/id`).
 
 `exceptionFactory(errors, { type, field?, metatype? })` replaces the exception; whatever it returns is thrown.
+
+## Responses
+
+`@Returns(schema)` declares what a handler sends. Properties the schema does not declare are removed at every depth, with the same generated copy as `additional: 'strip'`, so internal fields do not leak. Subtrees behind `$ref`, `anyOf`, `oneOf`, `allOf`, `not`, `if` or `patternProperties` keep their own rules and are not stripped; the interceptor warns about them at bootstrap, so inline those schemas or close them with `additionalProperties: false`:
+
+```ts
+@Get(':id')
+@Returns(PublicUser) // or an AtaDTO class, or t.array(PublicUser)
+find(@Param('id') id: string) {
+	return this.users.findOne(id); // `passwordHash` and other internal fields are dropped
+}
+```
+
+Outside production the response is also validated, in its JSON form (`Date` as an ISO string): a mismatch answers 500 with the errors and is logged, so a contract drift shows up in development and tests. `validate: true | false | 'dev'` (default `'dev'`) per handler or as `AtaModule.forRoot({ returns: { validate } })`. `StreamableFile`, buffers, streams, `null` and `undefined` pass untouched.
+
+## Environment
+
+`env(schema)` validates environment variables for `@nestjs/config`:
+
+```ts
+import { env, t } from 'ata-nestjs';
+import { AtaConfigService } from 'ata-nestjs/config';
+
+const Env = t.object({
+	DATABASE_URL: t.string({ format: 'uri' }),
+	PORT: t.integer({ default: 3000 }),
+	DEBUG: t.optional(t.boolean()),
+	ALLOWED_ORIGINS: t.optional(t.array(t.string())),
+});
+
+@Module({ imports: [ConfigModule.forRoot({ isGlobal: true, validate: env(Env) })] })
+export class AppModule {}
+
+@Injectable()
+export class Server {
+	constructor(private readonly config: AtaConfigService<typeof Env>) {}
+
+	port() {
+		return this.config.get('PORT', { infer: true }); // number
+	}
+}
+```
+
+- Only declared variables are kept, coerced like query strings (`'8080'` to `8080`, `'true'`/`'1'` to `true`), with defaults filled.
+- An empty string counts as unset, and arrays split on `,` (`env(Env, { separator: ';' })` to change it).
+- An invalid environment stops the bootstrap with `AtaEnvError`, listing every invalid variable and why, never its value.
+- `AtaConfigService` comes from `ata-nestjs/config` (needs `@nestjs/config`); import it as a value, since decorator metadata needs one. `env(Env)(process.env)` also works without `@nestjs/config`.
 
 ## Performance
 
@@ -143,7 +211,9 @@ Against the NestJS validation setups people actually run, on the same inputs, ve
 
 Every row includes stripping unknown keys at every depth and returning a DTO instance. Through a full Nest app on Express, small requests are bound by the framework and every fast validator lands near no validation at all; ata-nestjs stays there on every valid scenario, serves 12% more nested-body requests than nestjs-zod and 3.8x more than class-validator, and 1.4x / 1.6x more 400s.
 
-Methodology, fairness rules and full tables: [`benchmark/`](./benchmark). Reproduce with `bun run bench` and `bun run bench:http`.
+Serializing a response with `@Returns` (an entity with internal fields at every depth) costs 442 ns for one user and 2.8 µs for 20, against 1.1x / 1.9x for nestjs-zod's `parse` and 28x / 91x for class-transformer with `excludeExtraneousValues`.
+
+Methodology, fairness rules and full tables: [`benchmark/`](./benchmark). Reproduce with `bun run bench`, `bun run bench:http` and `bun run bench:returns`.
 
 ## Development
 
