@@ -1,18 +1,28 @@
 {
 	"name": "ata-nestjs",
-	"version": "0.0.0",
-	"description": "Fast NestJS validation powered by ata-validator.",
+	"version": "0.1.0",
+	"description": "NestJS validation, DTOs and response contracts on compiled JSON Schema, powered by ata-validator.",
 	"keywords": [
 		"ata-validator",
+		"class-validator",
+		"dto",
+		"express",
+		"fastify",
+		"json-schema",
+		"nest",
 		"nestjs",
+		"pipe",
 		"typescript",
-		"validation"
+		"validation",
+		"validator",
+		"zod"
 	],
 	"homepage": "https://github.com/almeidazs/ata-nestjs#readme",
 	"bugs": {
 		"url": "https://github.com/almeidazs/ata-nestjs/issues"
 	},
 	"license": "Apache-2.0",
+	"author": "Hiago Almeida",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/almeidazs/ata-nestjs.git"
@@ -27,6 +37,16 @@
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",
 	"types": "./dist/index.d.ts",
+	"typesVersions": {
+		"*": {
+			"config": [
+				"./dist/config.d.cts"
+			],
+			"testing": [
+				"./dist/testing.d.cts"
+			]
+		}
+	},
 	"exports": {
 		".": {
 			"import": {
@@ -60,6 +80,9 @@
 		},
 		"./package.json": "./package.json"
 	},
+	"publishConfig": {
+		"access": "public"
+	},
 	"scripts": {
 		"prebuild": "bun run version:sync",
 		"build": "tsdown --config tsdown.config.ts",
@@ -82,7 +105,8 @@
 		"bench:http:bun": "bun run bench:build && bun benchmark/.out/http.js",
 		"bench:returns:bun": "bun run bench:build && bun benchmark/.out/returns.js",
 		"bench:errors": "bun run bench:build && node benchmark/.out/errors.js",
-		"bench:errors:bun": "bun run bench:build && bun benchmark/.out/errors.js"
+		"bench:errors:bun": "bun run bench:build && bun benchmark/.out/errors.js",
+		"prepublishOnly": "bun run build"
 	},
 	"devDependencies": {
 		"@commitlint/config-conventional": "^21.1.0",
