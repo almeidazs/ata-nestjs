@@ -14,6 +14,7 @@ ata-nestjs against the validation setups NestJS apps actually use, doing the sam
 ```bash
 bun run bench          # pipe cost per call      -> results/pipes.md
 bun run bench:http     # requests per second     -> results/http.md
+bun run bench:returns  # @Returns serialization  -> results/returns.md
 bun run bench:verify   # parity check only
 ```
 
@@ -41,6 +42,10 @@ Defined once in [`shared/scenarios.ts`](./shared/scenarios.ts) with the input an
 - **Isolation.** Each pipe measurement runs in its own Node process, so JIT state and GC pressure never leak between contenders. Each HTTP contender runs in its own server process.
 - **Order.** The full matrix repeats in rotated order (`BENCH_ROUNDS`) and the reports take the median, so no contender always runs first or last.
 
+## Responses
+
+[`returns.ts`](./returns.ts) measures `@Returns` against the serializers people pair with Nest: class-transformer (`plainToInstance` with `excludeExtraneousValues`, then `instanceToPlain`) and nestjs-zod (`schema.parse`, as `ZodSerializerInterceptor` does). The input is an entity class with internal fields at the root, in a nested object and in every array item; outputs are verified equal before measuring, and every contender runs through the same rxjs `map` an interceptor uses. ata-nestjs runs in production mode (strip only); zod also validates while it strips.
+
 ## Reading the results
 
 - **Pipe** (`results/pipes.md`): nanoseconds per `pipe.transform(input, metadata)`, awaited, as Nest calls it. Building the input and awaiting is the `no validation` row; it is included in every row.
@@ -61,6 +66,7 @@ benchmark/
 │   └── table.ts       Markdown tables
 ├── pipes.ts           pipe benchmark
 ├── http.ts            HTTP benchmark (autocannon)
+├── returns.ts         @Returns benchmark
 ├── server.ts          server process for http.ts
 ├── verify.ts          parity check
 └── results/           latest reports
