@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 
 import {
 	AtaDTO,
+	AtaGlobalPipe,
 	AtaPipe,
 	AtaValidationException,
 	defineSchema,
@@ -54,6 +55,57 @@ describe('AtaPipe', () => {
 
 		expect(pipe.transform('ab')).toBe('ab');
 		expect(() => pipe.transform('abc')).toThrow(AtaValidationException);
+	});
+});
+
+describe("additional: 'strip'", () => {
+	const Schema_ = t.object({ a: t.string(), b: t.optional(t.integer()) });
+	const run = (schema: object, value: unknown) =>
+		new (AtaPipe(schema))().transform(value, { type: 'body' });
+
+	test('returns only declared keys, without undefined optionals', () => {
+		const out = run(Schema_, { a: 'x', extra: 1 }) as object;
+
+		expect(out).toEqual({ a: 'x' });
+		expect(Object.keys(out)).toEqual(['a']);
+		expect(run(Schema_, { a: 'x', b: 2, c: 3 })).toEqual({ a: 'x', b: 2 });
+	});
+
+	test('keeps defaults and nested objects', () => {
+		const schema = defineSchema({
+			properties: {
+				n: { default: 5, type: 'integer' },
+				nested: {
+					properties: { x: { type: 'string' } },
+					type: 'object',
+				},
+			},
+			type: 'object',
+		});
+
+		expect(run(schema, { nested: { x: 'a', y: 1 }, z: 1 })).toEqual({
+			n: 5,
+			nested: { x: 'a', y: 1 },
+		});
+	});
+
+	test('a __proto__ property never becomes the prototype', () => {
+		// A literal `{ __proto__: ... }` would set the prototype, not a key.
+		const schema = JSON.parse(
+			'{"type":"object","properties":{"__proto__":{"type":"object"},"a":{"type":"string"}}}',
+		) as object;
+
+		expect(
+			Object.keys((schema as { properties: object }).properties),
+		).toContain('__proto__');
+		const out = run(
+			schema,
+			JSON.parse('{"a":"x","__proto__":{"polluted":true},"extra":1}'),
+		) as Record<string, unknown>;
+
+		expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+		expect(out.extra).toBeUndefined();
+		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
 	});
 });
 
@@ -110,6 +162,45 @@ describe('single field', () => {
 		expect(
 			transform(AtaPipe(Page, undefined, 'query', 'page'), undefined),
 		).toBe(1);
+	});
+});
+
+describe('AtaGlobalPipe', () => {
+	test('compiles once per DTO, source and field', () => {
+		class Dto extends AtaDTO(t.object({ n: t.integer() })) {}
+		const pipe = new AtaGlobalPipe();
+		const compiled = () => {
+			const runners = new Set();
+			const run = (data?: string) =>
+				runners.add(
+					(
+						pipe as unknown as {
+							runner: (...args: unknown[]) => unknown;
+						}
+					).runner(Dto.schema, Dto, 'body', data),
+				);
+
+			run();
+			run('n');
+			run();
+			run('n');
+
+			return runners.size;
+		};
+
+		expect(compiled()).toBe(2);
+		expect(
+			pipe.transform(
+				{ n: 1 },
+				{ data: undefined, metatype: Dto, type: 'body' },
+			),
+		).toEqual({ n: 1 });
+		expect(
+			pipe.transform(
+				{ n: 1 },
+				{ data: 'x', metatype: Object, type: 'body' },
+			),
+		).toEqual({ n: 1 });
 	});
 });
 

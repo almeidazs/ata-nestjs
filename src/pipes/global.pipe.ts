@@ -25,7 +25,12 @@ const SOURCES: Partial<Record<ArgumentMetadata['type'], AtaSource>> = {
  */
 @Injectable()
 export class AtaGlobalPipe implements PipeTransform {
-	private readonly runners = new WeakMap<object, Map<string, Runner>>();
+	// Per source, keyed by DTO class: one runner for the whole source, one per field.
+	private readonly whole = new Map<AtaSource, WeakMap<object, Runner>>();
+	private readonly fields = new Map<
+		AtaSource,
+		WeakMap<object, Map<string, Runner>>
+	>();
 
 	constructor(
 		@Optional()
@@ -37,26 +42,53 @@ export class AtaGlobalPipe implements PipeTransform {
 		const schema = (metatype as { [ATA_SCHEMA]?: object } | undefined)?.[
 			ATA_SCHEMA
 		];
+
+		if (schema === undefined) return value;
+
 		const source = SOURCES[type];
 
-		if (!schema || !source || !metatype) return value;
+		if (source === undefined) return value;
 
-		const key = `${source}:${data ?? ''}`;
-		let byType = this.runners.get(metatype);
+		return this.runner(schema, metatype as object, source, data)(value);
+	}
 
-		if (!byType) this.runners.set(metatype, (byType = new Map()));
-
-		let run = byType.get(key);
-
-		if (!run) {
-			run = compile(schema, undefined, this.options, {
-				field: data,
+	private runner(
+		schema: object,
+		metatype: object,
+		source: AtaSource,
+		field: string | undefined,
+	): Runner {
+		const compileFor = () =>
+			compile(schema, undefined, this.options, {
+				field,
 				metatype,
 				type: source,
 			});
-			byType.set(key, run);
+
+		if (field === undefined) {
+			let byType = this.whole.get(source);
+
+			if (!byType) this.whole.set(source, (byType = new WeakMap()));
+
+			let run = byType.get(metatype);
+
+			if (!run) byType.set(metatype, (run = compileFor()));
+
+			return run;
 		}
 
-		return run(value);
+		let byType = this.fields.get(source);
+
+		if (!byType) this.fields.set(source, (byType = new WeakMap()));
+
+		let byField = byType.get(metatype);
+
+		if (!byField) byType.set(metatype, (byField = new Map()));
+
+		let run = byField.get(field);
+
+		if (!run) byField.set(field, (run = compileFor()));
+
+		return run;
 	}
 }

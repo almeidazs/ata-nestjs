@@ -110,7 +110,7 @@ export const Headers = create(
 						index
 					]
 				: undefined;
-			
+
 			const schema = pipes.length ? undefined : type?.[ATA_SCHEMA];
 
 			headers(
