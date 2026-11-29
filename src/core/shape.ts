@@ -113,3 +113,49 @@ export const openAll = (schema: Schema) =>
 
 		return open;
 	}) as Schema;
+
+/** Keywords whose subtrees keep their own rules: neither the copier nor `additional` reaches inside them. */
+const OPAQUE = [
+	'$ref',
+	'anyOf',
+	'oneOf',
+	'allOf',
+	'not',
+	'if',
+	'patternProperties',
+];
+
+/**
+ * Paths (`/address`, `/tags/*`) of the subtrees `additional: 'strip'` does not reach, walking the same keywords the
+ * copier does: properties, array and tuple items, record values.
+ */
+export const unstrippedPaths = (schema: unknown, path = ''): string[] => {
+	if (!isNode(schema)) return [];
+
+	if (OPAQUE.some((keyword) => schema[keyword] !== undefined))
+		return [path || '/'];
+
+	const paths: string[] = [];
+
+	if (isNode(schema.properties)) {
+		for (const [key, value] of Object.entries(schema.properties)) {
+			paths.push(...unstrippedPaths(value, `${path}/${key}`));
+		}
+	}
+
+	for (const key of ['items', 'prefixItems', 'additionalItems']) {
+		const value = schema[key];
+		const items = Array.isArray(value) ? value : [value];
+
+		for (const item of items)
+			paths.push(...unstrippedPaths(item, `${path}/*`));
+	}
+
+	if (isNode(schema.additionalProperties)) {
+		paths.push(
+			...unstrippedPaths(schema.additionalProperties, `${path}/*`),
+		);
+	}
+
+	return [...new Set(paths)];
+};
