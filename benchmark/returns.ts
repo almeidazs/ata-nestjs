@@ -31,12 +31,18 @@ import {
 import { map, of } from 'rxjs';
 import { z } from 'zod';
 
-import { environment, RESULTS_DIR, resultFile } from './shared/env';
+import {
+	environment,
+	measureOptions,
+	positiveIntegerEnv,
+	RESULTS_DIR,
+	resultFile,
+} from './shared/env';
 import { measure, median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
 
-const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 3);
-const OPTIONS = { sampleMs: 200, samples: 10, warmupMs: 500 };
+const ROUNDS = positiveIntegerEnv('BENCH_ROUNDS', 3);
+const OPTIONS = measureOptions();
 
 class UserEntity {
 	id = 1;
@@ -262,6 +268,7 @@ const main = () => {
 			median(results.get(`${name}\u0000${scenario}`)!);
 		const ata = of_('ata-nestjs');
 		const rows = names.map((name) => {
+			const rounds = results.get(`${name}\u0000${scenario}`)!;
 			const ns = of_(name);
 			const versus =
 				name === 'ata-nestjs' || name === 'no serialization'
@@ -270,10 +277,16 @@ const main = () => {
 						? `${formatNumber(ns / ata, 1)}x slower`
 						: `${formatNumber(ata / ns, 1)}x faster`;
 
-			return [name, formatNumber(ns), formatNumber(1e9 / ns), versus];
+			return [
+				name,
+				formatNumber(ns),
+				`${formatNumber(Math.min(...rounds))}–${formatNumber(Math.max(...rounds))}`,
+				formatNumber(1e9 / ns),
+				versus,
+			];
 		});
 
-		return `### ${scenario}\n\n${table(['Contender', 'ns/op', 'ops/s', 'vs ata-nestjs'], rows)}`;
+		return `### ${scenario}\n\n${table(['Contender', 'ns/op', 'round range (ns/op)', 'ops/s', 'vs ata-nestjs'], rows)}`;
 	});
 
 	const report = [
@@ -281,8 +294,10 @@ const main = () => {
 		'',
 		'Dropping undeclared fields from an entity (internal fields at the root, in a nested object and in every array ' +
 			`item), through an rxjs \`map\` as a Nest interceptor runs. Median of ${ROUNDS} rounds x ${OPTIONS.samples} ` +
-			'samples, one Node process per measurement; output verified equal before measuring. ' +
-			'"no serialization" is the floor: building the entity and the rxjs pipeline.',
+			`samples of ${OPTIONS.sampleMs} ms, after ${OPTIONS.warmupMs} ms warmup, one child process per measurement ` +
+			'using the reported runtime; output verified equal before measuring. ' +
+			'"no serialization" is the floor: building the entity and the rxjs pipeline. ' +
+			'Round range shows the fastest and slowest round; small differences within that spread may be noise.',
 		'',
 		...environment([
 			'ata-nestjs',

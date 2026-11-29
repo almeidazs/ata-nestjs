@@ -1,0 +1,244 @@
+{
+	"baselineCommit": "a61c47436292294f99f8d71dc23fd7463826b27e",
+	"runtime": "Node.js v24.22.3",
+	"method": {
+		"source": "HEAD snapshot versus modified source, transpiled with SWC",
+		"timing": "7 rotated paired samples after 2 warmups, time-boxed batches, low priority on CPU 15",
+		"allocation": "V8 sampling heap profiler, 1024-byte sampling interval, includes collected objects",
+		"scope": "Local diagnostics; no HTTP load test"
+	},
+	"timings": [
+		{
+			"name": "global-first",
+			"before": {
+				"ns": 57,
+				"min": 52,
+				"max": 113
+			},
+			"after": {
+				"ns": 83,
+				"min": 79,
+				"max": 123
+			},
+			"ratio": 0.69
+		},
+		{
+			"name": "global-second",
+			"before": {
+				"ns": 154,
+				"min": 119,
+				"max": 159
+			},
+			"after": {
+				"ns": 128,
+				"min": 116,
+				"max": 152
+			},
+			"ratio": 1.2
+		},
+		{
+			"name": "returns-prod-flat",
+			"before": {
+				"ns": 959,
+				"min": 901,
+				"max": 1565
+			},
+			"after": {
+				"ns": 726,
+				"min": 617,
+				"max": 2111
+			},
+			"ratio": 1.32
+		},
+		{
+			"name": "first-two-errors",
+			"before": {
+				"ns": 4033,
+				"min": 3024,
+				"max": 19930
+			},
+			"after": {
+				"ns": 2709,
+				"min": 2277,
+				"max": 5123
+			},
+			"ratio": 1.49
+		},
+		{
+			"name": "first-64-errors",
+			"before": {
+				"ns": 14186,
+				"min": 9976,
+				"max": 18844
+			},
+			"after": {
+				"ns": 4518,
+				"min": 2808,
+				"max": 6266
+			},
+			"ratio": 3.14
+		},
+		{
+			"name": "compile-defaults-registry",
+			"before": {
+				"ns": 915036,
+				"min": 870515,
+				"max": 938359
+			},
+			"after": {
+				"ns": 13765,
+				"min": 9557,
+				"max": 18177
+			},
+			"ratio": 66.48
+		},
+		{
+			"name": "compile-string-field",
+			"before": {
+				"ns": 6399,
+				"min": 3976,
+				"max": 16178
+			},
+			"after": {
+				"ns": 2552,
+				"min": 2217,
+				"max": 5838
+			},
+			"ratio": 2.51
+		},
+		{
+			"name": "compile-copier-20-nodes",
+			"before": {
+				"ns": 102505,
+				"min": 84264,
+				"max": 158179
+			},
+			"after": {
+				"ns": 92745,
+				"min": 66060,
+				"max": 128071
+			},
+			"ratio": 1.11
+		},
+		{
+			"name": "report-100-shared-schema-rows",
+			"before": {
+				"ns": 3066308,
+				"min": 2423137,
+				"max": 5641920
+			},
+			"after": {
+				"ns": 464132,
+				"min": 327907,
+				"max": 568830
+			},
+			"ratio": 6.61
+		}
+	],
+	"allocations": [
+		{
+			"name": "returns-prod-flat",
+			"count": 3000,
+			"beforeBytesPerOp": 2568,
+			"afterBytesPerOp": 2283
+		},
+		{
+			"name": "compile-copier-20-nodes",
+			"count": 300,
+			"beforeBytesPerOp": 94354,
+			"afterBytesPerOp": 87646
+		},
+		{
+			"name": "first-64-errors",
+			"count": 500,
+			"beforeBytesPerOp": 14343,
+			"afterBytesPerOp": 1293
+		}
+	],
+	"garbageCollection": [
+		{
+			"version": "before",
+			"globalPipeAlive": true,
+			"inlineDtoAlive": true,
+			"keepSchemaAndDto": true
+		},
+		{
+			"version": "after",
+			"globalPipeAlive": false,
+			"inlineDtoAlive": false,
+			"keepSchemaAndDto": true
+		}
+	],
+	"compatibility": [
+		{
+			"nest": "11",
+			"runtime": "node",
+			"adapter": "express",
+			"code": 0,
+			"seconds": 20.41,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "11",
+			"runtime": "node",
+			"adapter": "fastify",
+			"code": 0,
+			"seconds": 21.11,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "11",
+			"runtime": "bun",
+			"adapter": "express",
+			"code": 0,
+			"seconds": 15.23,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "11",
+			"runtime": "bun",
+			"adapter": "fastify",
+			"code": 0,
+			"seconds": 15.55,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "10",
+			"runtime": "node",
+			"adapter": "express",
+			"code": 0,
+			"seconds": 21.98,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "10",
+			"runtime": "node",
+			"adapter": "fastify",
+			"code": 0,
+			"seconds": 22.23,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "10",
+			"runtime": "bun",
+			"adapter": "express",
+			"code": 0,
+			"seconds": 15.43,
+			"tests": "168 passed (168)"
+		},
+		{
+			"nest": "10",
+			"runtime": "bun",
+			"adapter": "fastify",
+			"code": 0,
+			"seconds": 16.02,
+			"tests": "168 passed (168)"
+		}
+	],
+	"limitations": [
+		"Detailed early exit is restricted to schemas whose error order can be preserved; other schemas use the original collector.",
+		"The first rejection lazily emits a standalone collector, shared by schema identity.",
+		"Global cache fixes retention, with a measured first-instance lookup cost increase from 57 ns to 83 ns.",
+		"Copier and response operator changes are retained for measured allocation reductions; small timing differences are noisy."
+	]
+}

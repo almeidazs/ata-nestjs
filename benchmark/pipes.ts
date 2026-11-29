@@ -1,6 +1,6 @@
 /**
  * Cost of the validation pipe alone: `pipe.transform(input, metadata)` as Nest calls it, per scenario and contender.
- * Each measurement runs in its own Node process, so JIT state and GC pressure never leak between contenders,
+ * Each measurement runs in its own child process, so JIT state and GC pressure never leak between contenders,
  * and the whole matrix repeats `BENCH_ROUNDS` times in a rotated order; the report takes the median.
  *
  * bun run bench
@@ -12,14 +12,20 @@ import { join } from 'node:path';
 
 import { CONTENDERS, contender as findContender } from './contenders';
 import { metadataFor } from './shared/contender';
-import { environment, RESULTS_DIR, resultFile } from './shared/env';
+import {
+	environment,
+	measureOptions,
+	positiveIntegerEnv,
+	RESULTS_DIR,
+	resultFile,
+} from './shared/env';
 import { SCENARIOS } from './shared/scenarios';
 import { measure, median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
 import { verify } from './verify';
 
-const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 3);
-const OPTIONS = { sampleMs: 200, samples: 10, warmupMs: 500 };
+const ROUNDS = positiveIntegerEnv('BENCH_ROUNDS', 3);
+const OPTIONS = measureOptions();
 
 const child = async (name: string, scenarioId: string) => {
 	const contender = findContender(name);
@@ -72,7 +78,8 @@ const main = async () => {
 	const sections = SCENARIOS.map((scenario) => {
 		const ata = median(results.get(key('ata-nestjs', scenario.id))!);
 		const rows = CONTENDERS.map((contender) => {
-			const ns = median(results.get(key(contender.name, scenario.id))!);
+			const rounds = results.get(key(contender.name, scenario.id))!;
+			const ns = median(rounds);
 			const versus =
 				contender.name === 'ata-nestjs' ||
 				contender.name === 'no validation'
@@ -84,20 +91,23 @@ const main = async () => {
 			return [
 				contender.name,
 				formatNumber(ns),
+				`${formatNumber(Math.min(...rounds))}–${formatNumber(Math.max(...rounds))}`,
 				formatNumber(1e9 / ns),
 				versus,
 			];
 		});
 
-		return `### ${scenario.title}\n\n${table(['Contender', 'ns/op', 'ops/s', 'vs ata-nestjs'], rows)}`;
+		return `### ${scenario.title}\n\n${table(['Contender', 'ns/op', 'round range (ns/op)', 'ops/s', 'vs ata-nestjs'], rows)}`;
 	});
 
 	const report = [
 		'# Pipe benchmark',
 		'',
 		'`pipe.transform(input, metadata)` as Nest calls it, median of ' +
-			`${ROUNDS} rounds x ${OPTIONS.samples} samples, one Node process per measurement. ` +
-			'"no validation" is the harness floor: building the input and awaiting the call.',
+			`${ROUNDS} rounds x ${OPTIONS.samples} samples of ${OPTIONS.sampleMs} ms, after ${OPTIONS.warmupMs} ms warmup, ` +
+			'one child process per measurement using the reported runtime. ' +
+			'"no validation" is the harness floor: building the input and awaiting the call. ' +
+			'Round range shows the fastest and slowest round; small differences within that spread may be noise.',
 		'',
 		...environment(CONTENDERS.flatMap((item) => item.packages)),
 		'',

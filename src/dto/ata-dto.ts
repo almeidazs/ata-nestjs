@@ -8,7 +8,8 @@ import type { AtaInfer, DtoNode } from '../types/infer';
  *
  * Parameters typed with the class are validated by `AtaGlobalPipe` (`@Body()`, `@Query()`, `@Param()`)
  * or by `@Headers()` itself, and receive an instance of the class: `body instanceof CreateUserDTO`, methods and
- * getters work. The constructor does not run, so field initializers do not apply; nested objects stay plain.
+ * getters work. The constructor runs, including field initializers; nested objects stay plain unless the schema
+ * uses `dto(NestedDto)` at that node.
  *
  * Derive DTOs with `PartialType`, `PickType`, `OmitType` and `IntersectionType`.
  *

@@ -231,8 +231,8 @@ export const createCopier = (
 
 		// Unknown keys survive 'keep' unless the object is closed ('reject' closes it before validating).
 		const extras = mode === 'keep' && node.additionalProperties !== false;
-		const declared = new Set(keys);
-		const setIndex = sets.push(declared) - 1;
+		const declared = extras ? new Set(keys) : undefined;
+		const setIndex = declared ? sets.push(declared) - 1 : -1;
 		const classIndex = cls ? classes.push(cls) - 1 : -1;
 		const name = `o${count++}`;
 		const quote = (key: string) => JSON.stringify(key);
@@ -312,7 +312,7 @@ export const createCopier = (
 					}
 				}
 
-				return extras ? copyExtras(out, source, declared) : out;
+				return declared ? copyExtras(out, source, declared) : out;
 			},
 		};
 	};

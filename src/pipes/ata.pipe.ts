@@ -16,19 +16,12 @@ import type {
 	AtaValidationOptions,
 } from '../types/options';
 
-const cache = new WeakMap<object, Map<string, Type<PipeTransform>>>();
-const dtoIds = new WeakMap<object, number>();
-let nextDtoId = 0;
+type PipeCache = Map<string, Type<PipeTransform>>;
 
-const dtoId = (dto: object | undefined) => {
-	if (!dto) return undefined;
-
-	let id = dtoIds.get(dto);
-
-	if (id === undefined) dtoIds.set(dto, (id = nextDtoId++));
-
-	return id;
-};
+const cache = new WeakMap<
+	object,
+	{ plain: PipeCache; dtos: WeakMap<DtoClass, PipeCache> }
+>();
 
 /**
  * Creates an injectable pipe class that validates against `schema`. The decorators call it for you;
@@ -54,12 +47,20 @@ export const AtaPipe = (
 	field?: string,
 	dto?: DtoClass,
 ): Type<PipeTransform> => {
-	const key = JSON.stringify([options, source, field, dtoId(dto)]);
+	const key = JSON.stringify([options, source, field]);
 	let bySchema = cache.get(schema);
 
-	if (!bySchema) cache.set(schema, (bySchema = new Map()));
+	if (!bySchema) {
+		bySchema = { plain: new Map(), dtos: new WeakMap() };
+		cache.set(schema, bySchema);
+	}
 
-	const cached = bySchema.get(key);
+	// Generated classes capture their DTO: a weak DTO key keeps a shared schema from retaining them forever.
+	let byOptions = dto ? bySchema.dtos.get(dto) : bySchema.plain;
+
+	if (!byOptions) bySchema.dtos.set(dto!, (byOptions = new Map()));
+
+	const cached = byOptions.get(key);
 
 	if (cached) return cached;
 
@@ -87,7 +88,7 @@ export const AtaPipe = (
 		}
 	}
 
-	bySchema.set(key, Pipe);
+	byOptions.set(key, Pipe);
 
 	return Pipe;
 };

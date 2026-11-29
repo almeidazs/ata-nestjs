@@ -8,7 +8,7 @@
 
 <p align="center">
   Write the schema once. Get the type, the runtime check and the contract from it.<br/>
-  <strong>3x faster than nestjs-zod. Up to 90x faster than class-validator.</strong>
+  <strong>Compiled validation, generated DTO copies and reusable response projection.</strong>
 </p>
 
 <br/>
@@ -45,12 +45,15 @@ export class UsersController {
 
 <p align="center">
   No decorator on every property. No <code>class-transformer</code>. No second schema for the types.<br/>
-  The type is inferred from the schema, and the schema is compiled to plain JavaScript once, at bootstrap.
+  The type is inferred from the schema. Each pipe configuration caches its validator and generated copier;<br/>
+  global DTO runners initialize on first use and are reused by later requests.
 </p>
 
 ```bash
 npm install ata-nestjs ata-validator
 ```
+
+Register `AtaModule.forRoot({ globalPipe: true })` to validate DTO-typed parameters globally. Inline schema decorators also work without the module.
 
 <br/>
 
@@ -62,7 +65,7 @@ npm install ata-nestjs ata-validator
 | --- | --- | --- |
 | A DTO | a class with a decorator per property | `AtaDTO(schema)`, type inferred |
 | Query coercion | `@Type(() => Number)` on each field | on by default for query, params and headers |
-| Unknown fields | `whitelist: true` and nested DTO classes | stripped at every depth, without `delete` |
+| Unknown fields | `whitelist: true` and nested DTO classes | schema-driven `strip`, `reject` or `allow` |
 | Nested DTOs | `@ValidateNested()` + `@Type(() => AddressDto)` | `dto(AddressDto)`, an instance at any depth |
 | Derived DTOs | `@nestjs/mapped-types` | `PartialType`, `PickType`, `OmitType`, `IntersectionType` |
 | Response leaks | `@Exclude()` on the fields you remember | `@Returns(PublicUser)` keeps only what it declares |
@@ -74,7 +77,7 @@ npm install ata-nestjs ata-validator
 
 <br/>
 
-<h2 align="center">Responses that cannot leak</h2>
+<h2 align="center">Declare response fields</h2>
 
 ```ts
 @Get(':id')
@@ -85,9 +88,11 @@ find(@Param('id') id: string) {
 ```
 
 <p align="center">
-  In development the response is also checked against its contract,<br/>
-  so a drift shows up in your tests, not in your clients.
+  With the default <code>validate: 'dev'</code>, responses are checked against their JSON contract unless<br/>
+  <code>NODE_ENV=production</code>. Production keeps stripping and reuses the projection operator.
 </p>
+
+`@Returns` strips declared object, array, tuple and record paths. Subtrees behind `$ref`, unions and other unsupported keywords keep their own rules; a bootstrap warning names those paths. Inline schemas that need stripping, or explicitly project those subtrees before returning them. Set `{ validate: true }` to check responses in production too; validation includes JSON normalization for values such as `Date` and `toJSON`.
 
 <br/>
 
@@ -149,31 +154,52 @@ export class AppModule {}
 
 <br/>
 
+<h2 align="center">Choose error detail</h2>
+
+```ts
+@Post()
+create(@Body(CreateUser, { errors: 'first' }) body: Infer<typeof CreateUser>) {}
+```
+
+| Policy | Response detail | Collection |
+| --- | --- | --- |
+| `all` (default) | Every error | Full detailed collection |
+| `first` | The same first error as `all` | Stops detailed collection early for compatible schemas; otherwise uses the original collector |
+| `none` | `errors: []` | Skips detailed error collection |
+
+The specialized `first` collector is compiled on the first rejected value and shared by schema identity. References, composition, custom formats or registries, and arrays with multiple error sites retain the original collection path to preserve error order. The [error-policy benchmark](./benchmark/README.md#error-policies) covers both the optimized and fallback cases.
+
+DTO constructors and field initializers run when instances are created. Nested objects become class instances where the schema uses `dto(NestedDto)`; use an inline schema with `Infer` when plain data is enough. Runner caches belong to each application pipe, and cached inline pipe classes use weak DTO keys so unused applications and dynamic DTOs can be collected.
+
+<br/>
+
 <h2 align="center">Performance</h2>
 
-<p align="center">The same requests, verified to do the same work, on Bun 1.4:</p>
+<p align="center">Built-package measurements on Bun 1.4.4; request outputs are verified before timing:</p>
 
 <div align="center">
 
 | | ata-nestjs | nestjs-zod | class-validator |
 | --- | ---: | ---: | ---: |
-| Flat body | **157 ns** | 2.9x slower | 82x slower |
-| Nested body, 20 items | **3.3 µs** | 2.8x slower | 59x slower |
-| Query with coercion | **122 ns** | 3.4x slower | 96x slower |
-| UUID route param | **89 ns** | 1.9x slower | 45x slower |
-| 400 with 4 errors | **1.2 µs** | 3.6x slower | 16x slower |
-| `@Returns`, 20 users | **2.8 µs** | 3.7x slower | 155x slower\* |
+| Flat body | **213 ns** | 567 ns | 75.1 µs |
+| Nested body, 20 items | **4.96 µs** | 21.3 µs | 833 µs |
+| Query with coercion | **175 ns** | 551 ns | 46.1 µs |
+| UUID route param | **174 ns** | 310 ns | 22.5 µs |
+| 400 with 4 errors | **3.59 µs** | 19.9 µs | 103 µs |
+| `@Returns`, 20 users | **7.94 µs** | 29.2 µs | 1.45 ms\* |
 
 </div>
 
 <p align="center">
-  Through a full Nest app, valid requests run at the speed of no validation at all,<br/>
-  with 7.8x the throughput of class-validator on nested bodies and 2.1x on 400s.
+  * Response projection uses class-transformer with <code>excludeExtraneousValues</code>.<br/>
+  ata-nestjs runs with response validation disabled in production; Zod validates while projecting.
 </p>
 
-<p align="center">
-  * class-transformer with <code>excludeExtraneousValues</code>. Node.js numbers, methodology and full tables in <a href="./benchmark">benchmark/</a>.
-</p>
+These are per-call measurements, including input construction and the benchmark's await or RxJS overhead. The response row excludes final JSON encoding. The refreshed reports use three rounds, five 50 ms samples per round and 150 ms warmup, with low priority on one CPU. See the [Node.js and Bun reports](./benchmark/README.md#reading-the-results) for round ranges, versions and run metadata.
+
+The [HTTP reports](./benchmark/README.md#reading-the-results) measure the complete Nest/Express path with five connections and short samples. The load generator shares the pinned CPU with the server, so their throughput describes that constrained setup. Small differences inside the recorded ranges do not establish a speedup.
+
+The [error-policy reports](./benchmark/README.md#error-policies) compare `all`, `first` and `none` on the current package. The separate [before/after diagnostic](./benchmark/results/quick-wins.json) records the optimization work on Node.js: compatible 64-field rejection fell from 14.2 to 4.5 µs, with sampled allocations falling from 14.3 to 1.3 KB per call. Those source measurements describe that fixture; compilation and bootstrap gains in the same file are separate from request latency.
 
 <br/>
 

@@ -74,11 +74,18 @@ export const Returns = (
 	class ReturnsInterceptor implements NestInterceptor {
 		private readonly copy;
 		private readonly validator;
+		private readonly strip;
 
 		constructor(
 			@Optional() @Inject(ATA_OPTIONS) module?: AtaModuleOptions,
 		) {
 			this.copy = createCopier(resolved as Schema, { mode: 'strip' });
+			const copy = this.copy;
+			// map's operator is reusable: its subscription state is created per subscription. The production path
+			// needs no request context, so keep its projector and operator rather than allocating both per response.
+			this.strip = map((value: unknown) =>
+				isRaw(value) ? value : copy ? copy(value) : value,
+			);
 
 			const unstripped = unstrippedPaths(resolved);
 
@@ -102,6 +109,7 @@ export const Returns = (
 
 		intercept(context: ExecutionContext, next: CallHandler) {
 			const { copy, validator } = this;
+			if (!validator) return next.handle().pipe(this.strip);
 
 			return next.handle().pipe(
 				map((value: unknown) => {

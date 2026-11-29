@@ -13,17 +13,23 @@ import { join } from 'node:path';
 import autocannon from 'autocannon';
 
 import { baseline, CONTENDERS } from './contenders';
-import { environment, RESULTS_DIR, resultFile } from './shared/env';
+import {
+	environment,
+	nonNegativeIntegerEnv,
+	positiveIntegerEnv,
+	RESULTS_DIR,
+	resultFile,
+} from './shared/env';
 import { type Scenario, SCENARIOS } from './shared/scenarios';
 import { median } from './shared/stats';
 import { formatNumber, table } from './shared/table';
 import { verify } from './verify';
 
-const DURATION = Number(process.env.BENCH_DURATION ?? 4);
-const WARMUP = Number(process.env.BENCH_WARMUP ?? 1);
-const CONNECTIONS = Number(process.env.BENCH_CONNECTIONS ?? 50);
+const DURATION = positiveIntegerEnv('BENCH_DURATION', 4);
+const WARMUP = nonNegativeIntegerEnv('BENCH_WARMUP', 1);
+const CONNECTIONS = positiveIntegerEnv('BENCH_CONNECTIONS', 50);
 // One round is not enough: run to run, the same server varies by ~5%, and position in the order matters.
-const ROUNDS = Number(process.env.BENCH_ROUNDS ?? 3);
+const ROUNDS = positiveIntegerEnv('BENCH_ROUNDS', 3);
 
 interface Sample {
 	rps: number;
@@ -103,7 +109,13 @@ const main = async () => {
 
 			try {
 				for (const scenario of SCENARIOS) {
-					await load(port, scenario, WARMUP, contender !== baseline);
+					if (WARMUP > 0)
+						await load(
+							port,
+							scenario,
+							WARMUP,
+							contender !== baseline,
+						);
 
 					const sample = await load(
 						port,

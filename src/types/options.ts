@@ -34,7 +34,8 @@ export interface AtaValidationOptions {
 	 * How much error detail the 400 response carries.
 	 *
 	 * - `'all'`: every error.
-	 * - `'first'`: only the first error.
+	 * - `'first'`: only the first error; stops detailed collection early where schema error order can be preserved.
+	 *   Other schemas use the original collector. The specialized collector compiles on the first rejection.
 	 * - `'none'`: `errors: []`; skips error collection and, without coercion, stripping or defaults, uses ata's boolean fast path.
 	 */
 	errors?: 'all' | 'first' | 'none';

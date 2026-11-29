@@ -18,20 +18,16 @@ const SOURCES: Partial<Record<ArgumentMetadata['type'], AtaSource>> = {
 	query: 'query',
 };
 
-const RUNNERS = Symbol('ata-nestjs/runners');
-
 type DtoType = {
 	prototype: object;
 	[ATA_SCHEMA]?: object;
 	[ATA_INLINE]?: true;
-	[RUNNERS]?: {
-		pipe: AtaGlobalPipe;
-		// Statics are inherited: a subclass (or an inline stand-in) must not use its parent's runners.
-		dto: DtoType;
-		body?: Runner;
-		query?: Runner;
-		param?: Runner;
-	};
+};
+
+type WholeRunners = {
+	body?: Runner;
+	query?: Runner;
+	param?: Runner;
 };
 
 /**
@@ -42,8 +38,8 @@ type DtoType = {
  */
 @Injectable()
 export class AtaGlobalPipe implements PipeTransform {
-	// Per source, keyed by DTO class: one runner for the whole source, one per field.
-	private readonly whole = new Map<AtaSource, WeakMap<object, Runner>>();
+	// Keep runners on the pipe: a long-lived DTO must not retain an app's options or exception factory.
+	private readonly whole = new WeakMap<object, WholeRunners>();
 	private readonly fields = new Map<
 		AtaSource,
 		WeakMap<object, Map<string, Runner>>
@@ -61,18 +57,14 @@ export class AtaGlobalPipe implements PipeTransform {
 
 		if (schema === undefined) return value;
 
-		// Fast path: the runner for the whole source, cached on the class itself for this pipe.
+		// One weak lookup for every pipe, including subsequent apps and frozen or inherited DTO classes.
 		if (data === undefined) {
-			const own = dto![RUNNERS];
+			const run = this.whole.get(dto!)?.[type as keyof WholeRunners];
 
-			if (own?.pipe === this && own.dto === dto) {
-				const run = own[type as keyof typeof own];
-
-				if (typeof run === 'function') return run(value);
-			}
+			if (run) return run(value);
 		}
 
-		// An inline schema on the parameter validates it instead.
+		// Inline stand-ins never enter this pipe's cache, even when their parent has a runner.
 		if (dto![ATA_INLINE]) return value;
 
 		const source = SOURCES[type];
@@ -95,36 +87,30 @@ export class AtaGlobalPipe implements PipeTransform {
 		type: 'body' | 'query' | 'param',
 		field: string | undefined,
 	): Runner {
-		const compileFor = () =>
-			compile(
-				schema,
-				undefined,
-				this.options,
-				{ field, metatype, type: source },
-				metatype as unknown as DtoClass,
-			);
-
 		if (field === undefined) {
-			let byType = this.whole.get(source);
+			let byType = this.whole.get(metatype);
 
-			if (!byType) this.whole.set(source, (byType = new WeakMap()));
-
-			let run = byType.get(metatype);
-
-			if (!run) byType.set(metatype, (run = compileFor()));
-
-			// The first pipe to reach a class caches on it; a second app's pipe keeps using its WeakMap.
-			let own = Object.hasOwn(metatype, RUNNERS)
-				? metatype[RUNNERS]
-				: undefined;
-
-			// A frozen or sealed class keeps using the WeakMap.
-			if (!own && Object.isExtensible(metatype)) {
-				own = { dto: metatype, pipe: this };
-				Object.defineProperty(metatype, RUNNERS, { value: own });
+			if (!byType) {
+				byType = {
+					body: undefined,
+					query: undefined,
+					param: undefined,
+				};
+				this.whole.set(metatype, byType);
 			}
 
-			if (own?.pipe === this) own[type] = run;
+			let run = byType[type];
+
+			if (!run) {
+				run = compile(
+					schema,
+					undefined,
+					this.options,
+					{ field, metatype, type: source },
+					metatype as unknown as DtoClass,
+				);
+				byType[type] = run;
+			}
 
 			return run;
 		}
@@ -139,7 +125,16 @@ export class AtaGlobalPipe implements PipeTransform {
 
 		let run = byField.get(field);
 
-		if (!run) byField.set(field, (run = compileFor()));
+		if (!run) {
+			run = compile(
+				schema,
+				undefined,
+				this.options,
+				{ field, metatype, type: source },
+				metatype as unknown as DtoClass,
+			);
+			byField.set(field, run);
+		}
 
 		return run;
 	}

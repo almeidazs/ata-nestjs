@@ -10,7 +10,7 @@ import {
 	METHOD_METADATA,
 	PATH_METADATA,
 	ROUTE_ARGS_METADATA,
-} from '@nestjs/common/constants';
+} from '@nestjs/common/constants.js';
 import {
 	ApplicationConfig,
 	DiscoveryService,
@@ -125,6 +125,19 @@ export class AtaReporter implements OnApplicationBootstrap {
 			(pipe) => pipe instanceof AtaGlobalPipe,
 		);
 		const rows: AtaReportRow[] = [];
+		// Shared DTOs and inline schemas need only one engine probe in this collection.
+		const engines = new Map<object, AtaReportRow['engine']>();
+		const engineOf = (schema: object) => {
+			const cached = engines.get(schema);
+
+			if (cached !== undefined) return cached;
+
+			const engine = this.engineOf(schema);
+
+			engines.set(schema, engine);
+
+			return engine;
+		};
 
 		for (const wrapper of this.discovery.getControllers()) {
 			const controller = wrapper.metatype as
@@ -194,7 +207,7 @@ export class AtaReporter implements OnApplicationBootstrap {
 
 						rows.push({
 							...row,
-							engine: this.engineOf(info.schema),
+							engine: engineOf(info.schema),
 							...(info.field ? { field: info.field } : {}),
 							target: info.source,
 							via: 'inline',
@@ -219,9 +232,7 @@ export class AtaReporter implements OnApplicationBootstrap {
 
 					rows.push({
 						...row,
-						engine: globalPipe
-							? this.engineOf(schema)
-							: 'unvalidated',
+						engine: globalPipe ? engineOf(schema) : 'unvalidated',
 						...(typeof arg.data === 'string'
 							? { field: arg.data }
 							: {}),
@@ -237,7 +248,7 @@ export class AtaReporter implements OnApplicationBootstrap {
 				if (returns) {
 					rows.push({
 						...row,
-						engine: this.engineOf(returns),
+						engine: engineOf(returns),
 						target: 'response',
 						via: 'returns',
 					});

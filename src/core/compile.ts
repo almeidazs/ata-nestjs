@@ -12,6 +12,7 @@ import {
 	createCopier,
 	type DtoClass,
 } from './copy';
+import { createFirstErrorCollector } from './first-error';
 import { resolveOptions } from './options';
 import { closeAll, openAll } from './shape';
 
@@ -86,16 +87,15 @@ export const compile = (
 	const factory = module?.errors?.exceptionFactory;
 	const format = module?.errors?.format;
 	const problemType = module?.errors?.problemType;
-	const hasDefaults = JSON.stringify([schema, module?.schemas]).includes(
-		'"default"',
-	);
+	const formats = module?.formats;
+	const schemas = module?.schemas;
 	// Without anything that rewrites input, ata's boolean check answers valid input without allocating a result.
 	const verdictOnly =
 		opts.errors === 'none' &&
 		!opts.coerce &&
 		!strip &&
 		!dto &&
-		!hasDefaults;
+		!JSON.stringify([schema, schemas]).includes('"default"');
 
 	// `prefix` goes before every error path; `rootPath` replaces an empty one.
 	const build = (
@@ -107,11 +107,18 @@ export const compile = (
 		const validator = new Validator(root, {
 			abortEarly: opts.errors === 'none',
 			coerceTypes: opts.coerce,
-			formats: module?.formats,
+			formats,
 			// Only reaches closed objects the copier does not walk (inside anyOf, oneOf, $ref...).
 			removeAdditional: strip,
-			schemas: module?.schemas,
+			schemas,
 		});
+		const firstError =
+			opts.errors === 'first'
+				? createFirstErrorCollector(root, {
+						formats,
+						schemas,
+					})
+				: undefined;
 		const properties = root.properties as Record_ | undefined;
 		const wrap =
 			opts.arrayFromSingle && properties
@@ -123,7 +130,8 @@ export const compile = (
 				: undefined;
 
 		const fail = (raw: ValidationError[]) => {
-			const list = opts.errors === 'first' ? raw.slice(0, 1) : raw;
+			const list =
+				opts.errors === 'first' && raw.length > 1 ? [raw[0]!] : raw;
 			const errors: AtaError[] =
 				opts.errors === 'none'
 					? []
@@ -187,7 +195,7 @@ export const compile = (
 					if (result.valid)
 						return after ? after(result.data) : result.data;
 
-					throw fail(result.errors);
+					throw fail(firstError?.(value) ?? result.errors);
 				};
 	};
 
@@ -195,28 +203,26 @@ export const compile = (
 
 	// ata coerces properties, not a scalar root, and applies `default` and `required` to properties:
 	// those cases validate the field as `{ [field]: value }`.
-	const wrapped = build(
-		{
-			properties: { [field]: own },
-			required: (schema as { [OPTIONAL]?: true })[OPTIONAL]
-				? []
-				: [field],
-			type: 'object',
-		},
-		'',
-		`/${field}`,
-		undefined,
-	);
+	const fieldSchema = {
+		properties: { [field]: own },
+		required: (schema as { [OPTIONAL]?: true })[OPTIONAL] ? [] : [field],
+		type: 'object',
+	};
+	const wrapField = () => build(fieldSchema, '', `/${field}`, undefined);
+	const scalarCoercion =
+		opts.coerce && target.type !== 'string' && target.type !== 'object';
+	// A present, directly validated field never needs the wrapper's validator. Keep the common scalar-coercion
+	// path eager; the missing-field path builds it once, only if a request actually needs it.
+	let wrapped = scalarCoercion ? wrapField() : undefined;
 	// `{ [field]: undefined }` would count as present for defaults and missing for `required`.
 	const viaWrapper: Runner = (value) => {
+		wrapped ??= wrapField();
 		const out = (
 			wrapped(value === undefined ? {} : { [field]: value }) as Record_
 		)[field];
 
 		return finish ? finish(out) : out;
 	};
-	const scalarCoercion =
-		opts.coerce && target.type !== 'string' && target.type !== 'object';
 
 	if (scalarCoercion) return viaWrapper;
 

@@ -1,7 +1,11 @@
 # HTTP benchmark
 
-NestJS on Express, 50 connections, 1 s warmup + 4 s per scenario, median of 3 rounds in rotated order; "range" is the slowest and fastest round. Handlers echo the validated value. Differences inside the range are noise.
+NestJS on Express, 5 connections, 1 s warmup + 1 s per scenario, median of 3 rounds in rotated order; "range" is the slowest and fastest round. Handlers echo the validated value. Differences inside the range are noise.
 
+- Measured at (UTC): 2026-11-29T19:09:42.704Z
+- Git HEAD: a61c47436292294f99f8d71dc23fd7463826b27e; dirty: true
+- CPU affinity: 15
+- Process priority: 15
 - CPU: 13th Gen Intel(R) Core(TM) i7-13620H (16 threads), 15 GB RAM
 - OS: linux 7.0.0-44-generic
 - Node.js v24.22.3
@@ -11,43 +15,43 @@ NestJS on Express, 50 connections, 1 s warmup + 4 s per scenario, median of 3 ro
 
 | Contender | req/s | range | p50 | p99 | vs ata-nestjs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ata-nestjs | 26,472 | 21,380–26,616 | 1 ms | 3 ms |  |
-| class-validator | 16,911 | 15,910–16,975 | 2 ms | 4 ms | 0.64x |
-| nestjs-zod | 25,440 | 19,984–26,360 | 1 ms | 3 ms | 0.96x |
-| no validation | 26,544 | 23,940–27,360 | 1 ms | 3 ms | 1.00x |
+| ata-nestjs | 2,947 | 2,911–3,173 | 1 ms | 5 ms |  |
+| class-validator | 1,864 | 1,756–2,235 | 2 ms | 10 ms | 0.63x |
+| nestjs-zod | 3,169 | 2,893–3,249 | 1 ms | 5 ms | 1.08x |
+| no validation | 3,271 | 2,937–3,509 | 1 ms | 5 ms | 1.11x |
 
 ### Nested body, 20 line items, unknown keys at every depth (POST /orders)
 
 | Contender | req/s | range | p50 | p99 | vs ata-nestjs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ata-nestjs | 19,052 | 15,403–19,736 | 2 ms | 4 ms |  |
-| class-validator | 4,952 | 4,713–5,091 | 9 ms | 13 ms | 0.26x |
-| nestjs-zod | 16,988 | 9,091–17,036 | 2 ms | 4 ms | 0.89x |
-| no validation | 19,904 | 19,688–19,916 | 2 ms | 4 ms | 1.04x |
+| ata-nestjs | 2,725 | 2,493–2,969 | 1 ms | 11 ms |  |
+| class-validator | 1,376 | 1,143–1,410 | 3 ms | 10 ms | 0.50x |
+| nestjs-zod | 2,871 | 2,515–2,961 | 1 ms | 5 ms | 1.05x |
+| no validation | 2,657 | 2,503–2,783 | 1 ms | 11 ms | 0.98x |
 
 ### Query string, coercion and a single-value array (GET /users)
 
 | Contender | req/s | range | p50 | p99 | vs ata-nestjs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ata-nestjs | 33,048 | 28,120–33,458 | 1 ms | 2 ms |  |
-| class-validator | 22,952 | 16,753–23,700 | 2 ms | 3 ms | 0.69x |
-| nestjs-zod | 30,320 | 21,416–31,848 | 1 ms | 3 ms | 0.92x |
-| no validation | 34,440 | 34,008–34,680 | 1 ms | 2 ms | 1.04x |
+| ata-nestjs | 4,622 | 4,514–4,794 | 0 ms | 4 ms |  |
+| class-validator | 2,735 | 2,699–2,861 | 1 ms | 7 ms | 0.59x |
+| nestjs-zod | 3,825 | 3,639–4,282 | 1 ms | 4 ms | 0.83x |
+| no validation | 4,055 | 3,939–4,710 | 1 ms | 4 ms | 0.88x |
 
 ### UUID route param (GET /users/:id)
 
 | Contender | req/s | range | p50 | p99 | vs ata-nestjs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ata-nestjs | 33,568 | 25,124–34,752 | 1 ms | 2 ms |  |
-| class-validator | 27,196 | 23,384–27,856 | 1 ms | 2 ms | 0.81x |
-| nestjs-zod | 33,680 | 24,164–34,728 | 1 ms | 2 ms | 1.00x |
-| no validation | 35,488 | 35,288–35,728 | 1 ms | 2 ms | 1.06x |
+| ata-nestjs | 4,922 | 4,886–5,002 | 0 ms | 2 ms |  |
+| class-validator | 3,083 | 2,493–3,695 | 1 ms | 8 ms | 0.63x |
+| nestjs-zod | 4,718 | 4,546–4,930 | 0 ms | 4 ms | 0.96x |
+| no validation | 4,682 | 3,817–5,262 | 1 ms | 1 ms | 0.95x |
 
 ### Invalid body, 4 errors, 400 response (POST /users)
 
 | Contender | req/s | range | p50 | p99 | vs ata-nestjs |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| ata-nestjs | 21,080 | 16,349–21,768 | 2 ms | 4 ms |  |
-| class-validator | 12,942 | 11,364–12,966 | 3 ms | 5 ms | 0.61x |
-| nestjs-zod | 14,810 | 10,214–14,854 | 3 ms | 6 ms | 0.70x |
-| no validation | 27,904 | 27,592–28,104 | 1 ms | 3 ms | 1.32x |
+| ata-nestjs | 3,535 | 3,495–3,643 | 1 ms | 4 ms |  |
+| class-validator | 2,351 | 1,961–2,499 | 1 ms | 7 ms | 0.67x |
+| nestjs-zod | 2,859 | 2,685–2,919 | 1 ms | 4 ms | 0.81x |
+| no validation | 3,667 | 3,209–4,514 | 1 ms | 3 ms | 1.04x |
