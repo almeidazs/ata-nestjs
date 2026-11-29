@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 import {
 	AtaDTO,
@@ -8,7 +8,7 @@ import {
 	AtaValidationException,
 	defineSchema,
 	t,
-} from '../src/index';
+} from '../../src/index';
 
 const Schema = t.object({ n: t.integer() });
 
@@ -71,7 +71,7 @@ describe("additional: 'strip'", () => {
 		expect(run(Schema_, { a: 'x', b: 2, c: 3 })).toEqual({ a: 'x', b: 2 });
 	});
 
-	test('keeps defaults and nested objects', () => {
+	test('keeps defaults and strips nested objects', () => {
 		const schema = defineSchema({
 			properties: {
 				n: { default: 5, type: 'integer' },
@@ -85,7 +85,7 @@ describe("additional: 'strip'", () => {
 
 		expect(run(schema, { nested: { x: 'a', y: 1 }, z: 1 })).toEqual({
 			n: 5,
-			nested: { x: 'a', y: 1 },
+			nested: { x: 'a' },
 		});
 	});
 
@@ -177,7 +177,7 @@ describe('AtaGlobalPipe', () => {
 						pipe as unknown as {
 							runner: (...args: unknown[]) => unknown;
 						}
-					).runner(Dto.schema, Dto, 'body', data),
+					).runner(Dto.schema, Dto, 'body', 'body', data),
 				);
 
 			run();
@@ -189,6 +189,20 @@ describe('AtaGlobalPipe', () => {
 		};
 
 		expect(compiled()).toBe(2);
+
+		// A subclass inherits the schema but gets its own runner and instances.
+		class Child extends Dto {}
+		const child = pipe.transform(
+			{ n: 1 },
+			{ metatype: Child, type: 'body' },
+		);
+		const parent = pipe.transform(
+			{ n: 1 },
+			{ metatype: Dto, type: 'body' },
+		);
+
+		expect(child).toBeInstanceOf(Child);
+		expect(parent).not.toBeInstanceOf(Child);
 		expect(
 			pipe.transform(
 				{ n: 1 },

@@ -49,19 +49,23 @@
 		"fix": "NODE_OPTIONS=--import=tsx oxlint --config oxlint.config.ts --fix . && NODE_OPTIONS=--import=tsx oxfmt --config oxfmt.config.ts --write . '!**/*.{md,mdx}'",
 		"lint:commit": "commitlint",
 		"pack": "bun run build && npm pack --dry-run --ignore-scripts",
-		"test": "bun test tests",
+		"test": "vitest run",
 		"version:sync": "bun run scripts/version.ts",
 		"bench:build": "bun run build && rm -rf benchmark/.out && tsc -p benchmark/tsconfig.json && printf '{\"type\":\"commonjs\"}' > benchmark/.out/package.json && mkdir -p benchmark/.out/node_modules && ln -s ../../.. benchmark/.out/node_modules/ata-nestjs",
 		"bench": "bun run bench:build && node benchmark/.out/pipes.js",
 		"bench:http": "bun run bench:build && node benchmark/.out/http.js",
-		"bench:verify": "bun run bench:build && node benchmark/.out/verify.js"
+		"bench:verify": "bun run bench:build && node benchmark/.out/verify.js",
+		"test:bun": "bun --bun vitest run",
+		"test:matrix": "bun run scripts/test-matrix.ts"
 	},
 	"devDependencies": {
 		"@commitlint/config-conventional": "^21.1.0",
 		"@nestjs/common": "^11.0.0",
 		"@nestjs/core": "^11",
 		"@nestjs/platform-express": "^11",
+		"@nestjs/platform-fastify": "^11",
 		"@nestjs/testing": "^11",
+		"@swc/core": "^1.16.22",
 		"@types/autocannon": "^7.12.7",
 		"@types/bun": "^1.3.14",
 		"ata-validator": "^1.66.0",
@@ -69,6 +73,7 @@
 		"class-transformer": "^0.5.1",
 		"class-validator": "^0.15.1",
 		"commitlint": "^21.1.0",
+		"fast-check": "^4.11.0",
 		"lefthook": "^2.0.0",
 		"nestjs-zod": "^5.6.0",
 		"oxfmt": "^0.68.0",
@@ -79,6 +84,8 @@
 		"tsx": "^4.23.13",
 		"typescript": "^5.9.3",
 		"ultracite": "^7.12.0",
+		"unplugin-swc": "^2.0.0",
+		"vitest": "^3",
 		"zod": "^4.4.3"
 	},
 	"peerDependencies": {
