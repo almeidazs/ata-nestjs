@@ -1,0 +1,15 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"module": "commonjs",
+		"moduleResolution": "node10",
+		"noEmit": false,
+		"outDir": ".out",
+		// Measure the built package, as users get it, not the sources.
+		"paths": { "ata-nestjs": ["../dist/index.d.cts"] },
+		"rootDir": ".",
+		"types": ["node"]
+	},
+	"include": ["**/*.ts"],
+	"exclude": [".out"]
+}
