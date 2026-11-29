@@ -7,6 +7,7 @@
  * bun run test:matrix
  */
 import { existsSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 
 const ROOT = join(import.meta.dir, '..');
@@ -39,8 +40,20 @@ if (!existsSync(join(NEST10, 'node_modules'))) {
 	if (install.exitCode !== 0) process.exit(install.exitCode ?? 1);
 }
 
+// Every combination runs at once: split the cores between them, or 8 suites x all cores oversubscribe the CPU and
+// the heavier tests time out.
+const WORKERS = Math.max(
+	1,
+	Math.floor(availableParallelism() / combinations.length),
+);
+
 const run = async ({ adapter, nest, runtime }: Combination) => {
-	const vitest = ['vitest', 'run', '--reporter=dot'];
+	const vitest = [
+		'vitest',
+		'run',
+		'--reporter=dot',
+		`--maxWorkers=${WORKERS}`,
+	];
 	const started = performance.now();
 	const child = Bun.spawn(
 		runtime === 'bun'
