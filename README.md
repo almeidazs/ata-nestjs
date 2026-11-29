@@ -112,6 +112,22 @@ With `errors: 'none'`, `errors` is `[]`. Single-field paths start with the field
 
 `exceptionFactory(errors, { type, field?, metatype? })` replaces the exception; whatever it returns is thrown.
 
+## Performance
+
+Against the NestJS validation setups people actually run, on the same inputs, verified to do the same work, on Node.js 24:
+
+| Pipe cost per call                  | ata-nestjs | nestjs-zod      | class-validator   |
+| ----------------------------------- | ---------: | --------------: | ----------------: |
+| Flat body, 5 fields                 | 149 ns     | 446 ns (3.0x)   | 9.0 µs (61x)      |
+| Nested body, 20 line items          | 2.5 µs     | 8.4 µs (3.3x)   | 101 µs (40x)      |
+| Query string with coercion          | 106 ns     | 361 ns (3.4x)   | 6.4 µs (60x)      |
+| UUID route param                    | 146 ns     | 162 ns (1.1x)   | 2.7 µs (18x)      |
+| Invalid body, 400 with 4 errors     | 1.7 µs     | 10.2 µs (6.0x)  | 15.1 µs (9.0x)    |
+
+Through a full Nest app on Express, small requests are bound by the framework and every fast validator lands near no validation at all; ata-nestjs stays there on every valid scenario, serves 15% more nested-body requests than nestjs-zod and 3.5x more than class-validator, and 1.5x / 1.8x more 400s.
+
+Methodology, fairness rules and full tables: [`benchmark/`](./benchmark). Reproduce with `bun run bench` and `bun run bench:http`.
+
 ## License
 
 [Apache-2.0](./LICENSE)
