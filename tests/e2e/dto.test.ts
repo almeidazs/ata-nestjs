@@ -11,6 +11,7 @@ import {
 	AtaDTO,
 	AtaModule,
 	Body,
+	dto,
 	Headers,
 	IntersectionType,
 	OmitType,
@@ -31,6 +32,18 @@ class UserDto extends AtaDTO(User) {
 	get label() {
 		return `${this.name} <${this.email}>`;
 	}
+}
+
+class AddressDto extends AtaDTO(t.object({ city: t.string() })) {
+	get shout() {
+		return this.city.toUpperCase();
+	}
+}
+
+class ShippingDto extends AtaDTO(
+	t.object({ to: dto(AddressDto), stops: t.array(dto(AddressDto)) }),
+) {
+	priority = 'normal';
 }
 
 class UpdateUserDto extends PartialType(UserDto) {}
@@ -96,6 +109,18 @@ class DtoController {
 			instance: body instanceof UserDto,
 			label: body.label,
 			polluted: ({} as Record<string, unknown>).polluted ?? null,
+		};
+	}
+
+	@Post('shipping')
+	shipping(@Body() body: ShippingDto) {
+		return {
+			priority: body.priority,
+			stops: body.stops.map((stop) => [
+				stop.constructor.name,
+				stop.shout,
+			]),
+			to: [body.to.constructor.name, body.to.shout],
 		};
 	}
 
@@ -219,6 +244,22 @@ describe('AtaDTO with the global pipe', () => {
 		} else {
 			expect(res.status).toBe(400);
 		}
+	});
+
+	test('nested dto() nodes become instances, and field initializers apply', async () => {
+		expect(
+			(
+				await api.post('/shipping', {
+					extra: 1,
+					stops: [{ city: 'sp', x: 1 }],
+					to: { city: 'rio', x: 1 },
+				})
+			).body,
+		).toEqual({
+			priority: 'normal',
+			stops: [['AddressDto', 'SP']],
+			to: ['AddressDto', 'RIO'],
+		});
 	});
 
 	test('query DTOs coerce and become instances', async () => {

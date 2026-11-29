@@ -4,6 +4,7 @@ import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { describe, expect, test } from 'vitest';
 
 import { compile } from '../../src/core/compile';
+import type { DtoClass } from '../../src/core/copy';
 import {
 	AtaDTO,
 	AtaGlobalPipe,
@@ -19,7 +20,7 @@ const run = (
 	schema: object,
 	value: unknown,
 	options: AtaValidationOptions,
-	dto?: { prototype: object },
+	dto?: DtoClass,
 ) =>
 	compile(
 		schema,

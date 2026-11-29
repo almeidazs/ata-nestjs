@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { createCopier } from '../../src/core/copy';
+import { createCopier, type DtoClass } from '../../src/core/copy';
 import { closeAll, openAll } from '../../src/core/shape';
 import { defineSchema, t } from '../../src/index';
 import type { Schema } from '../../src/types/compile';
@@ -24,10 +24,10 @@ describe.each([
 	['generated code', () => undefined],
 	['closures', withoutCodegen],
 ])('createCopier with %s', (_, setup) => {
-	const copier = (value: unknown, proto?: object) => {
+	const copier = (value: unknown, rootClass?: DtoClass) => {
 		setup();
 
-		const copy = createCopier(schema(value), proto);
+		const copy = createCopier(schema(value), { mode: 'strip', rootClass });
 
 		vi.unstubAllGlobals();
 
@@ -162,11 +162,11 @@ describe.each([
 		).toBeUndefined();
 	});
 
-	test('gives the root copy the prototype, and only the root', () => {
+	test('builds the root as an instance and leaves plain nested objects plain', () => {
 		class Dto {}
 		const copy = copier(
 			t.object({ nested: t.object({ a: t.string() }) }),
-			Dto.prototype,
+			Dto,
 		)!;
 		const out = copy({ nested: { a: 'x' } }) as { nested: object };
 

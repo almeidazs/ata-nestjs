@@ -8,6 +8,7 @@ import {
 
 import { ATA_INLINE, ATA_OPTIONS, ATA_SCHEMA } from '../constants';
 import { compile } from '../core/compile';
+import type { DtoClass } from '../core/copy';
 import type { Runner } from '../types/compile';
 import type { AtaModuleOptions, AtaSource } from '../types/options';
 
@@ -100,7 +101,7 @@ export class AtaGlobalPipe implements PipeTransform {
 				undefined,
 				this.options,
 				{ field, metatype, type: source },
-				metatype as { prototype: object },
+				metatype as unknown as DtoClass,
 			);
 
 		if (field === undefined) {

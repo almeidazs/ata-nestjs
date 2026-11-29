@@ -13,6 +13,12 @@ export const ATA_OPTIONS = Symbol('ATA_OPTIONS');
 /** Static key under which an `AtaDTO` class stores its schema. */
 export const ATA_SCHEMA = Symbol.for('ata-nestjs/schema');
 
+/** Static info an `AtaPipe` class carries for the bootstrap report: schema, source and field. */
+export const ATA_PIPE = Symbol.for('ata-nestjs/pipe');
+
+/** Marks a schema node made by `dto()` with the class its value becomes an instance of. */
+export const ATA_CLASS = Symbol.for('ata-nestjs/class');
+
 /** Marks the stand-in parameter type of an `AtaDTO` parameter that has its own inline schema; the global pipe skips it. */
 export const ATA_INLINE = Symbol.for('ata-nestjs/inline');
 

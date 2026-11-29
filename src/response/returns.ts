@@ -78,7 +78,7 @@ export const Returns = (
 		constructor(
 			@Optional() @Inject(ATA_OPTIONS) module?: AtaModuleOptions,
 		) {
-			this.copy = createCopier(resolved as Schema);
+			this.copy = createCopier(resolved as Schema, { mode: 'strip' });
 
 			const unstripped = unstrippedPaths(resolved);
 

@@ -1,9 +1,16 @@
-import { t, type TObjectLike } from 'ata-validator/t';
+import {
+	t,
+	type TComposite,
+	type TObjectLike,
+	type TOmit,
+	type TPartial,
+	type TPick,
+} from 'ata-validator/t';
 
-import { AtaDTO } from './ata-dto';
+import { AtaDTO, type AtaDTOClass } from './ata-dto';
 
 /** Any class built with `AtaDTO` from an object schema, including the mapped types below. */
-interface AtaDTOClass<S extends TObjectLike> {
+interface SchemaOf<S extends TObjectLike> {
 	readonly schema: S;
 }
 
@@ -15,8 +22,9 @@ interface AtaDTOClass<S extends TObjectLike> {
  * export class UpdateUserDto extends PartialType(CreateUserDto) {}
  * ```
  */
-export const PartialType = <const S extends TObjectLike>(dto: AtaDTOClass<S>) =>
-	AtaDTO(t.partial(dto.schema));
+export const PartialType = <const S extends TObjectLike>(
+	dto: SchemaOf<S>,
+): AtaDTOClass<TPartial<S>> => AtaDTO(t.partial(dto.schema));
 
 /**
  * DTO with only the listed properties of `dto`.
@@ -30,9 +38,9 @@ export const PickType = <
 	const S extends TObjectLike,
 	const K extends ReadonlyArray<Extract<keyof S['properties'], string>>,
 >(
-	dto: AtaDTOClass<S>,
+	dto: SchemaOf<S>,
 	keys: K,
-) => AtaDTO(t.pick(dto.schema, keys));
+): AtaDTOClass<TPick<S, K>> => AtaDTO(t.pick(dto.schema, keys));
 
 /**
  * DTO with every property of `dto` except the listed ones.
@@ -46,9 +54,9 @@ export const OmitType = <
 	const S extends TObjectLike,
 	const K extends ReadonlyArray<Extract<keyof S['properties'], string>>,
 >(
-	dto: AtaDTOClass<S>,
+	dto: SchemaOf<S>,
 	keys: K,
-) => AtaDTO(t.omit(dto.schema, keys));
+): AtaDTOClass<TOmit<S, K>> => AtaDTO(t.omit(dto.schema, keys));
 
 /**
  * DTO with the properties of every given DTO; a property declared twice takes the last definition.
@@ -60,10 +68,10 @@ export const OmitType = <
  * ```
  */
 export const IntersectionType = <
-	const D extends ReadonlyArray<AtaDTOClass<TObjectLike>>,
+	const D extends ReadonlyArray<SchemaOf<TObjectLike>>,
 >(
 	...dtos: D
-) =>
+): AtaDTOClass<TComposite<{ [I in keyof D]: D[I]['schema'] }>> =>
 	AtaDTO(
 		t.composite(
 			dtos.map((dto) => dto.schema) as { [I in keyof D]: D[I]['schema'] },

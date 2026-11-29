@@ -1,6 +1,7 @@
 // Compile-time checks, run by `bun run check:types`.
 import {
 	AtaDTO,
+	dto,
 	env,
 	type Infer,
 	IntersectionType,
@@ -50,3 +51,29 @@ export const debug: boolean | undefined = config.DEBUG;
 
 // @ts-expect-error undeclared variables are not part of the type
 export const home = config.HOME;
+
+// `dto()` nodes are typed as the class instance, at any depth.
+class CityDto extends AtaDTO(t.object({ city: t.string() })) {
+	get label() {
+		return this.city.toUpperCase();
+	}
+}
+
+class TripDto extends AtaDTO(
+	t.object({
+		from: dto(CityDto),
+		stops: t.array(dto(CityDto)),
+		back: t.optional(dto(CityDto)),
+		name: t.string(),
+	}),
+) {}
+
+declare const trip: TripDto;
+
+export const fromLabel: string = trip.from.label;
+export const stopLabel: string = trip.stops[0]!.label;
+export const backLabel: string | undefined = trip.back?.label;
+export const tripName: string = trip.name;
+
+// @ts-expect-error `back` is optional
+export const backRequired: string = trip.back.label;

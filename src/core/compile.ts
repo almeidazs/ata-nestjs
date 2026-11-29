@@ -5,9 +5,15 @@ import { AtaValidationException } from '../errors/validation.exception';
 import type { Runner, Schema } from '../types/compile';
 import type { AtaError, AtaErrorMeta } from '../types/errors';
 import type { AtaModuleOptions, AtaValidationOptions } from '../types/options';
-import { assignOwn, type Copier, createCopier, createInstancer } from './copy';
+import {
+	assertConstructible,
+	assignOwn,
+	type Copier,
+	createCopier,
+	type DtoClass,
+} from './copy';
 import { resolveOptions } from './options';
-import { closeAll, isStrippable, openAll } from './shape';
+import { closeAll, openAll } from './shape';
 
 type Record_ = Record<string, unknown>;
 
@@ -33,19 +39,17 @@ const arrayWrapper = (keys: string[]) => {
 };
 
 /**
- * Turns a validated object into an instance of the DTO class, when the strip copy did not already.
- * Request objects come with any prototype (`null` from Express's query parser, a bare one from Fastify's), so any
- * non-array object qualifies. Copying into `Object.create(proto)` is ~3.4x faster on Node than `Object.setPrototypeOf`,
- * which also deoptimizes the object.
+ * The instance for a DTO parameter when the generated copy cannot build it (a declared `__proto__` key, or code that
+ * the copier does not walk): `new Dto()` with the validated values copied in.
  */
 const instanceOf =
-	(proto: object): Copier =>
+	(dto: DtoClass): Copier =>
 	(value) =>
 		typeof value === 'object' &&
 		value !== null &&
 		!Array.isArray(value) &&
-		Object.getPrototypeOf(value) !== proto
-			? assignOwn(Object.create(proto) as object, value)
+		!(value instanceof dto)
+			? assignOwn(new (dto as new () => object)(), value)
 			: value;
 
 /**
@@ -58,35 +62,27 @@ export const compile = (
 	route: AtaValidationOptions | undefined,
 	module: AtaModuleOptions | undefined,
 	meta: AtaErrorMeta,
-	dto?: { prototype: object },
+	dto?: DtoClass,
 ): Runner => {
 	const opts = resolveOptions(meta.type, module, route);
 	const { field } = meta;
 	const target = schema as Schema;
 	const strip = opts.additional === 'strip';
-	const copy = strip ? createCopier(target, dto?.prototype) : undefined;
-	// 'strip' validates with every object open and copies the declared keys. Without a copier (a declared
-	// `__proto__`, or nothing to strip) and for 'reject', every open object is closed; ata deletes what 'strip' drops.
-	const own = copy
-		? openAll(target)
-		: opts.additional === 'allow'
-			? target
-			: closeAll(target);
-	// A copied root object is created with the DTO prototype already.
-	const copyMakesInstance = copy !== undefined && isStrippable(target);
-	const instance =
-		dto && !copyMakesInstance
-			? (createInstancer(
-					copy ? target : own,
-					dto.prototype,
-					// A root 'reject' closed cannot carry unknown keys; anything else may.
-					copy !== undefined || own.additionalProperties !== false,
-				) ?? instanceOf(dto.prototype))
-			: undefined;
+	if (dto) assertConstructible(dto);
+
+	// 'reject' closes every open object before validating, so closed objects carry no unknown keys to keep.
+	const closed = opts.additional === 'reject' ? closeAll(target) : target;
+	// 'strip' copies the declared keys of every object; 'allow' and 'reject' keep every key and only rebuild the paths
+	// that lead to a DTO class.
+	const copy = createCopier(strip ? target : closed, {
+		mode: strip ? 'strip' : 'keep',
+		rootClass: dto,
+	});
+	// 'strip' validates with every object open (the copy drops unknown keys afterwards). Without a copy (a declared
+	// `__proto__`), every open object is closed instead and ata deletes what 'strip' drops.
+	const own = strip ? (copy ? openAll(target) : closeAll(target)) : closed;
 	const finish: Copier | undefined =
-		copy && instance
-			? (value) => instance(copy(value))
-			: (instance ?? copy);
+		copy ?? (dto ? instanceOf(dto) : undefined);
 	const factory = module?.errors?.exceptionFactory;
 	const format = module?.errors?.format;
 	const problemType = module?.errors?.problemType;

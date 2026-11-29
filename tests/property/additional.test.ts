@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { compile } from '../../src/core/compile';
+import type { DtoClass } from '../../src/core/copy';
 import { AtaValidationException } from '../../src/index';
 import type { AtaValidationOptions } from '../../src/types/options';
 
@@ -177,11 +178,7 @@ const caseArb = schemaArb
 	.filter((schema) => schema.type === 'object')
 	.chain((schema) => sampleOf(schema).map((sample) => ({ sample, schema })));
 
-const runner = (
-	schema: Node,
-	options: AtaValidationOptions,
-	dto?: { prototype: object },
-) =>
+const runner = (schema: Node, options: AtaValidationOptions, dto?: DtoClass) =>
 	compile(
 		schema,
 		{ coerce: false, ...options },

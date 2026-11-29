@@ -1,7 +1,11 @@
+import { ATA_CLASS } from '../constants';
 import type { Schema } from '../types/compile';
 import { isStrippable } from './shape';
 
 export type Copier = (value: unknown) => unknown;
+
+/** A DTO class the copy instantiates: `new Dto()`, then the validated values. */
+export type DtoClass = abstract new () => object;
 
 /**
  * `Object.assign`, except that an own `__proto__` key (`JSON.parse` creates one from `"__proto__"` in a body) is copied
@@ -11,19 +15,82 @@ export const assignOwn = (target: object, source: object) => {
 	if (!Object.hasOwn(source, '__proto__'))
 		return Object.assign(target, source);
 
+	for (const key of Object.keys(source))
+		define(target, key, (source as Record<string, unknown>)[key]);
+
+	return target;
+};
+
+const define = (target: object, key: string, value: unknown) =>
+	Object.defineProperty(target, key, {
+		configurable: true,
+		enumerable: true,
+		value,
+		writable: true,
+	});
+
+/** Copies the keys of `source` that `declared` does not hold, keeping a `__proto__` key a key. */
+const copyExtras = (
+	target: Record<string, unknown>,
+	source: object,
+	declared: Set<string>,
+) => {
 	for (const key of Object.keys(source)) {
-		Object.defineProperty(target, key, {
-			configurable: true,
-			enumerable: true,
-			value: (source as Record<string, unknown>)[key],
-			writable: true,
-		});
+		if (declared.has(key)) continue;
+
+		const value = (source as Record<string, unknown>)[key];
+
+		if (key === '__proto__') define(target, key, value);
+		else target[key] = value;
 	}
 
 	return target;
 };
 
+/**
+ * Rejects a DTO class whose constructor requires arguments: the copy calls `new Dto()` with none, and finding out on
+ * the first request would be too late.
+ */
+export const assertConstructible = (dto: DtoClass) => {
+	if (dto.length > 0) {
+		throw new TypeError(
+			`${dto.name || 'DTO class'}: ata-nestjs instantiates DTOs with \`new ${dto.name || 'Dto'}()\`, so the ` +
+				`constructor must not require parameters (it declares ${dto.length}).`,
+		);
+	}
+};
+
+/**
+ * Rejects a getter without a setter over a declared property: assigning the validated value would throw in strict code
+ * and be ignored in sloppy code, so neither would deliver the value. A setter is fine: it receives the value.
+ */
+export const assertAssignable = (dto: DtoClass, keys: readonly string[]) => {
+	for (const key of keys) {
+		for (
+			let proto = dto.prototype as object | null;
+			proto && proto !== Object.prototype;
+			proto = Object.getPrototypeOf(proto)
+		) {
+			const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+
+			if (!descriptor) continue;
+
+			if (descriptor.get && !descriptor.set) {
+				throw new TypeError(
+					`${dto.name || 'DTO class'}: \`${key}\` is declared in the schema but the class defines a getter without ` +
+						'a setter for it, so the validated value could not be assigned. Rename the getter or add a setter.',
+				);
+			}
+
+			break;
+		}
+	}
+};
+
 const isNode = (value: unknown): value is Schema =>
+	typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isObject = (value: unknown) =>
 	typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // Same rule as the reshape in shape.ts: record values are walked only without `patternProperties`.
@@ -45,44 +112,103 @@ interface Plan {
 
 const KEEP: Plan = { code: () => undefined, run: undefined };
 
+export interface CopierOptions {
+	/**
+	 * - `'strip'`: every strippable object becomes a new object with its declared keys only (`additional: 'strip'`).
+	 * - `'keep'`: unknown keys stay; only the paths that lead to a DTO class are rebuilt (`'allow'`, `'reject'`).
+	 */
+	mode: 'strip' | 'keep';
+	/** Class of the root object: the `AtaDTO` the parameter is typed with. Nested classes come from `dto()`. */
+	rootClass?: DtoClass;
+}
+
 /**
- * Builds the deep copy behind `additional: 'strip'`: a new object per strippable node holding only its declared keys,
- * new arrays only where an item needs copying, and everything else shared by reference.
+ * Builds the deep copy that strips unknown keys and turns DTO nodes into instances.
  *
- * Copying instead of deleting keeps V8 objects in fast mode (a `delete` costs ~3.5x per object on Node).
- * Generated code gives each node one hidden class: required keys in a literal, optional keys behind a check.
- * Where code generation is blocked, closures do the same work.
+ * Copying instead of deleting keeps V8 objects in fast mode (a `delete` costs ~3.5x per object on Node). Generated code
+ * gives each node one hidden class: required keys in a literal (or assigned right after `new Dto()`), optional keys
+ * behind a check. Subtrees with nothing to do are shared by reference. Where code generation is blocked, closures do
+ * the same work.
  *
- * `proto` becomes the prototype of the root copy, so an `AtaDTO` parameter is an instance of its class.
- * Returns `undefined` when there is nothing to strip, or when a declared `__proto__` key could only be written
- * as the prototype.
+ * Returns `undefined` when there is nothing to do, or when a declared `__proto__` key could only be written as the
+ * prototype.
  */
 export const createCopier = (
 	schema: Schema,
-	proto?: object,
+	{ mode, rootClass }: CopierOptions,
 ): Copier | undefined => {
 	const functions: string[] = [];
+	const classes: DtoClass[] = [];
+	const sets: Set<string>[] = [];
 	const legacy =
 		typeof schema.$schema === 'string' &&
 		/draft-0\d|2019-09/.test(schema.$schema);
 	let count = 0;
 	let unsafe = false;
 
-	const plan = (node: unknown, root: boolean): Plan => {
-		if (!isNode(node)) return KEEP;
-		if (isStrippable(node)) return objectPlan(node, root);
-		if (isArraySchema(node)) return arrayPlan(node);
-		if (isRecord(node)) return recordPlan(node);
+	const classOf = (node: Schema, root: boolean) => {
+		const cls =
+			(node[ATA_CLASS as never] as DtoClass | undefined) ??
+			(root ? rootClass : undefined);
 
-		return KEEP;
+		if (cls) assertConstructible(cls);
+
+		return cls;
 	};
 
-	const objectPlan = (node: Schema, root: boolean): Plan => {
+	const plan = (node: unknown, root: boolean): Plan => {
+		if (!isNode(node)) return KEEP;
+
+		const cls = classOf(node, root);
+		const objectLike =
+			isNode(node.properties) &&
+			(mode === 'strip'
+				? isStrippable(node)
+				: node.patternProperties === undefined);
+
+		if (objectLike) return objectPlan(node, cls);
+
+		const base = isArraySchema(node)
+			? arrayPlan(node)
+			: isRecord(node)
+				? recordPlan(node)
+				: KEEP;
+
+		return cls ? instancePlan(base, cls) : base;
+	};
+
+	// A class on a node the object plan does not build (a record, a node with `patternProperties`): copy it whole into
+	// a new instance.
+	const instancePlan = (base: Plan, cls: DtoClass): Plan => {
+		const index = classes.push(cls) - 1;
+		const name = `i${count++}`;
+		const inner = base.code('v') ?? 'v';
+
+		functions.push(
+			[
+				`function ${name}(v) {`,
+				"if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;",
+				`return A(new C[${index}](), ${inner});`,
+				'}',
+			].join('\n'),
+		);
+
+		return {
+			code: (access) => `${name}(${access})`,
+			name,
+			run: (input) =>
+				isObject(input)
+					? assignOwn(
+							new (cls as new () => object)(),
+							(base.run ? base.run(input) : input) as object,
+						)
+					: input,
+		};
+	};
+
+	const objectPlan = (node: Schema, cls: DtoClass | undefined): Plan => {
 		const properties = node.properties as Schema;
 		const keys = Object.keys(properties);
-
-		if (keys.includes('__proto__')) unsafe = true;
-
 		const required = new Set(node.required as string[] | undefined);
 		const children = keys.map((key) => ({
 			inherited: key in Object.prototype,
@@ -90,45 +216,72 @@ export const createCopier = (
 			plan: plan(properties[key], false),
 			required: required.has(key),
 		}));
-		const withProto = root && proto !== undefined;
+
+		// Keeping every key, an object is only rebuilt to become an instance or to rebuild something inside it.
+		if (
+			mode === 'keep' &&
+			!cls &&
+			children.every((child) => child.plan.run === undefined)
+		) {
+			return KEEP;
+		}
+
+		if (keys.includes('__proto__')) unsafe = true;
+		if (cls) assertAssignable(cls, keys);
+
+		// Unknown keys survive 'keep' unless the object is closed ('reject' closes it before validating).
+		const extras = mode === 'keep' && node.additionalProperties !== false;
+		const declared = new Set(keys);
+		const setIndex = sets.push(declared) - 1;
+		const classIndex = cls ? classes.push(cls) - 1 : -1;
 		const name = `o${count++}`;
-		const read = (key: string) => `v[${JSON.stringify(key)}]`;
+		const quote = (key: string) => JSON.stringify(key);
+		const read = (key: string) => `v[${quote(key)}]`;
 		// `v.constructor !== undefined` is true for any object: names on Object.prototype need an own-key check.
 		const present = (key: string) =>
 			key in Object.prototype
-				? `Object.hasOwn(v, ${JSON.stringify(key)}) && ${read(key)} !== undefined`
+				? `Object.hasOwn(v, ${quote(key)}) && ${read(key)} !== undefined`
 				: `${read(key)} !== undefined`;
 		const value = (child: (typeof children)[number]) =>
 			child.plan.code(read(child.key)) ?? read(child.key);
+		const count_ = extras ? ' m++;' : '';
 		const requiredKeys = children.filter((child) => child.required);
 		const optionalKeys = children.filter((child) => !child.required);
-		const create = withProto
-			? [
-					'const o = Object.create(P);',
-					...requiredKeys.map(
-						(child) =>
-							`o[${JSON.stringify(child.key)}] = ${value(child)};`,
-					),
-				]
-			: [
-					`const o = { ${requiredKeys
-						.map(
+		const create =
+			cls || extras
+				? [
+						cls
+							? `const o = new C[${classIndex}]();`
+							: 'const o = {};',
+						...requiredKeys.map(
 							(child) =>
-								`${JSON.stringify(child.key)}: ${value(child)}`,
-						)
-						.join(', ')} };`,
-				];
+								`o[${quote(child.key)}] = ${value(child)};${count_}`,
+						),
+					]
+				: [
+						`const o = { ${requiredKeys
+							.map(
+								(child) =>
+									`${quote(child.key)}: ${value(child)}`,
+							)
+							.join(', ')} };`,
+					];
 
 		functions.push(
 			[
 				`function ${name}(v) {`,
 				"if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;",
+				...(extras
+					? ['let n = 0;', 'for (const k in v) n++;', 'let m = 0;']
+					: []),
 				...create,
 				...optionalKeys.map(
 					(child) =>
-						`if (${present(child.key)}) o[${JSON.stringify(child.key)}] = ${value(child)};`,
+						`if (${present(child.key)}) { o[${quote(child.key)}] = ${value(child)};${count_} }`,
 				),
-				'return o;',
+				extras
+					? `return m === n ? o : X(o, v, D[${setIndex}]);`
+					: 'return o;',
 				'}',
 			].join('\n'),
 		);
@@ -137,18 +290,12 @@ export const createCopier = (
 			code: (access) => `${name}(${access})`,
 			name,
 			run: (input) => {
-				if (
-					typeof input !== 'object' ||
-					input === null ||
-					Array.isArray(input)
-				) {
-					return input;
-				}
+				if (!isObject(input)) return input;
 
 				const source = input as Record<string, unknown>;
-				const out: Record<string, unknown> = withProto
-					? (Object.create(proto) as Record<string, unknown>)
-					: {};
+				const out = (
+					cls ? new (cls as new () => object)() : {}
+				) as Record<string, unknown>;
 
 				for (const child of children) {
 					const item = source[child.key];
@@ -165,7 +312,7 @@ export const createCopier = (
 					}
 				}
 
-				return out;
+				return extras ? copyExtras(out, source, declared) : out;
 			},
 		};
 	};
@@ -227,13 +374,7 @@ export const createCopier = (
 			code: (access) => `${name}(${access})`,
 			name,
 			run: (input) => {
-				if (
-					typeof input !== 'object' ||
-					input === null ||
-					Array.isArray(input)
-				) {
-					return input;
-				}
+				if (!isObject(input)) return input;
 
 				const source = input as Record<string, unknown>;
 				const out: Record<string, unknown> = {};
@@ -244,16 +385,8 @@ export const createCopier = (
 						? step.run(source[key])
 						: source[key];
 
-					if (key === '__proto__') {
-						Object.defineProperty(out, key, {
-							configurable: true,
-							enumerable: true,
-							value,
-							writable: true,
-						});
-					} else {
-						out[key] = value;
-					}
+					if (key === '__proto__') define(out, key, value);
+					else out[key] = value;
 				}
 
 				return out;
@@ -289,11 +422,7 @@ export const createCopier = (
 		}
 
 		const name = `a${count++}`;
-		const item = (index: number) => {
-			const head = heads[index];
-
-			return head?.code('v[i]') ?? 'v[i]';
-		};
+		const item = (index: number) => heads[index]?.code('v[i]') ?? 'v[i]';
 		const each =
 			heads.length === 0
 				? (tail.code('v[i]') ?? 'v[i]')
@@ -332,62 +461,13 @@ export const createCopier = (
 
 	try {
 		return new Function(
-			'P',
+			'C',
+			'D',
+			'A',
+			'X',
 			`${functions.join('\n')}\nreturn ${root.name};`,
-		)(proto) as Copier;
+		)(classes, sets, assignOwn, copyExtras) as Copier;
 	} catch {
 		return root.run;
-	}
-};
-
-/**
- * Builds the instance for an `AtaDTO` parameter whose root the strip copy does not create ('allow', 'reject'):
- * a new object with the DTO prototype and the declared keys, written as generated code (~4x faster on Node than
- * `Object.assign(Object.create(proto), value)`, and free when V8 elides the allocation).
- *
- * With `extras`, unknown keys are kept: a `for...in` count spots them and only then falls back to `assignOwn`.
- * Returns `undefined` when the root declares no properties, declares `__proto__`, or code generation is blocked.
- */
-export const createInstancer = (
-	schema: Schema,
-	proto: object,
-	extras: boolean,
-): Copier | undefined => {
-	if (!isNode(schema.properties)) return undefined;
-
-	const keys = Object.keys(schema.properties);
-
-	if (keys.includes('__proto__')) return undefined;
-
-	const required = new Set(schema.required as string[] | undefined);
-	const read = (key: string) => `v[${JSON.stringify(key)}]`;
-	const present = (key: string) =>
-		key in Object.prototype
-			? `Object.hasOwn(v, ${JSON.stringify(key)}) && ${read(key)} !== undefined`
-			: `${read(key)} !== undefined`;
-	const assign = (key: string) =>
-		`o[${JSON.stringify(key)}] = ${read(key)};${extras ? ' m++;' : ''}`;
-	const body = [
-		"if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;",
-		...(extras
-			? ['let n = 0;', 'for (const k in v) n++;', 'let m = 0;']
-			: []),
-		'const o = Object.create(P);',
-		...keys.map((key) =>
-			required.has(key)
-				? assign(key)
-				: `if (${present(key)}) { ${assign(key)} }`,
-		),
-		extras ? 'return m === n ? o : A(o, v);' : 'return o;',
-	];
-
-	try {
-		return new Function(
-			'P',
-			'A',
-			`return function (v) {\n${body.join('\n')}\n};`,
-		)(proto, assignOwn) as Copier;
-	} catch {
-		return undefined;
 	}
 };
