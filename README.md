@@ -63,10 +63,12 @@ npm install ata-nestjs ata-validator
 | A DTO | a class with a decorator per property | `AtaDTO(schema)`, type inferred |
 | Query coercion | `@Type(() => Number)` on each field | on by default for query, params and headers |
 | Unknown fields | `whitelist: true` and nested DTO classes | stripped at every depth, without `delete` |
+| Nested DTOs | `@ValidateNested()` + `@Type(() => AddressDto)` | `dto(AddressDto)`, an instance at any depth |
 | Derived DTOs | `@nestjs/mapped-types` | `PartialType`, `PickType`, `OmitType`, `IntersectionType` |
 | Response leaks | `@Exclude()` on the fields you remember | `@Returns(PublicUser)` keeps only what it declares |
 | Env checks | a hand-written `validate` function | `ConfigModule.forRoot({ validate: env(Env) })` |
 | Error bodies | one fixed shape | `ata`, RFC 9457 `problem+json`, or class-validator's own |
+| Testing a DTO | boot a module, or call the validator by hand | `validateFixture(Dto, input)`, `expectAtaError(res, { path })` |
 
 </div>
 
