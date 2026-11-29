@@ -11,43 +11,43 @@
 
 | Contender | ns/op | ops/s | vs ata-nestjs |
 | --- | ---: | ---: | ---: |
-| ata-nestjs | 149 | 6,718,708 |  |
-| class-validator | 9,030 | 110,745 | 60.7x slower |
-| nestjs-zod | 446 | 2,240,999 | 3.0x slower |
-| no validation | 58 | 17,132,247 |  |
+| ata-nestjs | 146 | 6,858,357 |  |
+| class-validator | 9,042 | 110,596 | 62.0x slower |
+| nestjs-zod | 442 | 2,261,718 | 3.0x slower |
+| no validation | 60 | 16,605,503 |  |
 
-### Nested body, 20 line items (POST /orders)
+### Nested body, 20 line items, unknown keys at every depth (POST /orders)
 
 | Contender | ns/op | ops/s | vs ata-nestjs |
 | --- | ---: | ---: | ---: |
-| ata-nestjs | 2,505 | 399,277 |  |
-| class-validator | 100,570 | 9,943 | 40.2x slower |
-| nestjs-zod | 8,352 | 119,725 | 3.3x slower |
-| no validation | 1,834 | 545,371 |  |
+| ata-nestjs | 3,211 | 311,434 |  |
+| class-validator | 118,254 | 8,456 | 36.8x slower |
+| nestjs-zod | 8,515 | 117,444 | 2.7x slower |
+| no validation | 2,199 | 454,786 |  |
 
 ### Query string, coercion and a single-value array (GET /users)
 
 | Contender | ns/op | ops/s | vs ata-nestjs |
 | --- | ---: | ---: | ---: |
-| ata-nestjs | 106 | 9,391,178 |  |
-| class-validator | 6,386 | 156,582 | 60.0x slower |
-| nestjs-zod | 361 | 2,773,828 | 3.4x slower |
-| no validation | 49 | 20,286,619 |  |
+| ata-nestjs | 109 | 9,197,989 |  |
+| class-validator | 6,252 | 159,960 | 57.5x slower |
+| nestjs-zod | 389 | 2,570,883 | 3.6x slower |
+| no validation | 52 | 19,405,711 |  |
 
 ### UUID route param (GET /users/:id)
 
 | Contender | ns/op | ops/s | vs ata-nestjs |
 | --- | ---: | ---: | ---: |
-| ata-nestjs | 146 | 6,855,265 |  |
-| class-validator | 2,690 | 371,712 | 18.4x slower |
-| nestjs-zod | 162 | 6,155,055 | 1.1x slower |
-| no validation | 48 | 20,991,685 |  |
+| ata-nestjs | 143 | 7,000,210 |  |
+| class-validator | 3,050 | 327,916 | 21.3x slower |
+| nestjs-zod | 179 | 5,598,031 | 1.3x slower |
+| no validation | 50 | 19,816,542 |  |
 
 ### Invalid body, 4 errors, 400 response (POST /users)
 
 | Contender | ns/op | ops/s | vs ata-nestjs |
 | --- | ---: | ---: | ---: |
-| ata-nestjs | 1,686 | 593,216 |  |
-| class-validator | 15,120 | 66,136 | 9.0x slower |
-| nestjs-zod | 10,167 | 98,360 | 6.0x slower |
-| no validation | 53 | 19,012,774 |  |
+| ata-nestjs | 1,890 | 529,108 |  |
+| class-validator | 15,364 | 65,085 | 8.1x slower |
+| nestjs-zod | 10,696 | 93,493 | 5.7x slower |
+| no validation | 54 | 18,613,387 |  |

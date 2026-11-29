@@ -43,6 +43,18 @@ const order = () => ({
 	})),
 });
 
+// Unknown keys at the root, in a nested object and in every line item: stripped at every depth.
+const dirtyOrder = () => {
+	const value = order();
+
+	return {
+		...value,
+		customer: { ...value.customer, internal: 'strip me' },
+		internal: 'strip me',
+		items: value.items.map((item) => ({ ...item, internal: 'strip me' })),
+	};
+};
+
 export const SCENARIOS: Scenario[] = [
 	{
 		expected: user(),
@@ -59,14 +71,10 @@ export const SCENARIOS: Scenario[] = [
 	{
 		expected: order(),
 		id: 'create-order',
-		input: () => ({ ...order(), internal: 'strip me' }),
-		request: {
-			body: { ...order(), internal: 'strip me' },
-			method: 'POST',
-			path: '/orders',
-		},
+		input: dirtyOrder,
+		request: { body: dirtyOrder(), method: 'POST', path: '/orders' },
 		source: 'body',
-		title: 'Nested body, 20 line items (POST /orders)',
+		title: 'Nested body, 20 line items, unknown keys at every depth (POST /orders)',
 	},
 	{
 		expected: { limit: 20, page: 2, sort: 'name', tags: ['admin'] },
