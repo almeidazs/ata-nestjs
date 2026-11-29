@@ -5,7 +5,8 @@
 		"moduleResolution": "bundler",
 		"types": ["bun"],
 		"paths": {
-			"ata-nestjs": ["./src/index.ts"]
+			"ata-nestjs": ["./src/index.ts"],
+			"ata-nestjs/config": ["./src/config.ts"]
 		},
 		"experimentalDecorators": true,
 		"emitDecoratorMetadata": true,

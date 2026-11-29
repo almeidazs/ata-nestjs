@@ -23,18 +23,28 @@ export {
 	PartialType,
 	PickType,
 } from './dto/mapped-types';
+export {
+	AtaEnvError,
+	type AtaEnvIssue,
+	type AtaEnvOptions,
+	env,
+} from './env/env';
+export { AtaProblemFilter } from './errors/problem.filter';
 export { AtaValidationException } from './errors/validation.exception';
 export { AtaModule } from './module/ata.module';
 export { AtaPipe } from './pipes/ata.pipe';
 export { AtaGlobalPipe } from './pipes/global.pipe';
+export { ATA_RETURNS, Returns } from './response/returns';
 export type { AtaParamDecorator } from './types/decorators';
 export type {
 	AtaError,
+	AtaErrorFormat,
 	AtaErrorMeta,
 	AtaExceptionFactory,
 } from './types/errors';
 export type {
 	AtaModuleOptions,
+	AtaReturnsOptions,
 	AtaSource,
 	AtaValidationOptions,
 } from './types/options';

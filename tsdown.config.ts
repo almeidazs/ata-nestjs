@@ -8,6 +8,7 @@ export default defineConfig({
 	},
 	dts: true,
 	entry: {
+		config: 'src/config.ts',
 		index: 'src/index.ts',
 	},
 	fixedExtension: false,

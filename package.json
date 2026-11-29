@@ -38,6 +38,16 @@
 				"default": "./dist/index.cjs"
 			}
 		},
+		"./config": {
+			"import": {
+				"types": "./dist/config.d.ts",
+				"default": "./dist/config.js"
+			},
+			"require": {
+				"types": "./dist/config.d.cts",
+				"default": "./dist/config.cjs"
+			}
+		},
 		"./package.json": "./package.json"
 	},
 	"scripts": {
@@ -56,11 +66,13 @@
 		"bench:http": "bun run bench:build && node benchmark/.out/http.js",
 		"bench:verify": "bun run bench:build && node benchmark/.out/verify.js",
 		"test:bun": "bun --bun vitest run",
-		"test:matrix": "bun run scripts/test-matrix.ts"
+		"test:matrix": "bun run scripts/test-matrix.ts",
+		"bench:returns": "bun run bench:build && node benchmark/.out/returns.js"
 	},
 	"devDependencies": {
 		"@commitlint/config-conventional": "^21.1.0",
 		"@nestjs/common": "^11.0.0",
+		"@nestjs/config": "^4.0.4",
 		"@nestjs/core": "^11",
 		"@nestjs/platform-express": "^11",
 		"@nestjs/platform-fastify": "^11",
@@ -90,10 +102,16 @@
 	},
 	"peerDependencies": {
 		"@nestjs/common": "^10.0.0 || ^11.0.0",
+		"@nestjs/config": "^3.0.0 || ^4.0.0",
 		"@nestjs/core": "^10.0.0 || ^11.0.0",
 		"ata-validator": "^1.66.0",
 		"reflect-metadata": "^0.1.13 || ^0.2.0",
 		"rxjs": "^7.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@nestjs/config": {
+			"optional": true
+		}
 	},
 	"engines": {
 		"node": ">=20"
