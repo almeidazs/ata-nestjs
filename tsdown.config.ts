@@ -1,0 +1,21 @@
+import { defineConfig } from 'tsdown';
+
+export default defineConfig({
+	clean: true,
+	cwd: process.cwd(),
+	deps: {
+		neverBundle: true,
+	},
+	dts: true,
+	entry: {
+		index: 'src/index.ts',
+	},
+	fixedExtension: false,
+	format: ['esm', 'cjs'],
+	minify: true,
+	platform: 'node',
+	sourcemap: false,
+	target: 'node20',
+	treeshake: true,
+	tsconfig: 'tsconfig.build.json',
+});

@@ -1,0 +1,28 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ES2022",
+		"moduleResolution": "bundler",
+		"types": ["bun"],
+		"paths": {
+			"ata-nestjs": ["./src/index.ts"]
+		},
+		"experimentalDecorators": true,
+		"resolveJsonModule": true,
+		"esModuleInterop": true,
+		"forceConsistentCasingInFileNames": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitOverride": true,
+		"skipLibCheck": true
+	},
+	"include": [
+		"commitlint.config.ts",
+		"oxfmt.config.ts",
+		"oxlint.config.ts",
+		"tsdown.config.ts",
+		"scripts/**/*.ts",
+		"src/**/*.ts",
+		"tests/**/*.ts"
+	]
+}
