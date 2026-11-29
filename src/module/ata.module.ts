@@ -1,7 +1,8 @@
 import { ConfigurableModuleBuilder, Module } from '@nestjs/common';
-import { APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_PIPE, HttpAdapterHost } from '@nestjs/core';
 
 import { ATA_OPTIONS } from '../constants';
+import { AtaInertFilter, AtaProblemFilter } from '../errors/problem.filter';
 import { AtaGlobalPipe } from '../pipes/global.pipe';
 import type { AtaModuleOptions } from '../types/options';
 
@@ -14,12 +15,24 @@ const { ConfigurableModuleClass, OPTIONS_TYPE } =
 			...definition,
 			exports: [...(definition.exports ?? []), ATA_OPTIONS],
 			global: true,
-			providers: globalPipe
-				? [
-						...(definition.providers ?? []),
-						{ provide: APP_PIPE, useClass: AtaGlobalPipe },
-					]
-				: definition.providers,
+			providers: [
+				...(definition.providers ?? []),
+				...(globalPipe
+					? [{ provide: APP_PIPE, useClass: AtaGlobalPipe }]
+					: []),
+				// The format may come from an async factory, so the filter is picked once the options exist.
+				{
+					inject: [ATA_OPTIONS, HttpAdapterHost],
+					provide: APP_FILTER,
+					useFactory: (
+						options: AtaModuleOptions,
+						adapterHost: HttpAdapterHost,
+					) =>
+						options.errors?.format === 'problem+json'
+							? new AtaProblemFilter(adapterHost)
+							: new AtaInertFilter(),
+				},
+			],
 		}))
 		.build();
 

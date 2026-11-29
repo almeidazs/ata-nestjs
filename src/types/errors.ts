@@ -40,3 +40,14 @@ export type AtaExceptionFactory = (
 	errors: AtaError[],
 	meta: AtaErrorMeta,
 ) => unknown;
+
+/**
+ * Shape of the 400 response body.
+ *
+ * - `'ata'`: `{ statusCode: 400, error: 'Bad Request', message: 'Validation failed', errors: AtaError[] }`.
+ * - `'problem+json'`: RFC 9457 `{ type, title, status, detail, instance, errors }`, served as
+ *   `application/problem+json`.
+ * - `'class-validator'`: `{ statusCode: 400, message: string[], error: 'Bad Request' }`, like Nest's `ValidationPipe`,
+ *   with messages such as `items.0.sku must match pattern "^SKU"`; eases migrating clients.
+ */
+export type AtaErrorFormat = 'ata' | 'problem+json' | 'class-validator';

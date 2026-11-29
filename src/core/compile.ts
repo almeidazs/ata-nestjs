@@ -88,6 +88,8 @@ export const compile = (
 			? (value) => instance(copy(value))
 			: (instance ?? copy);
 	const factory = module?.errors?.exceptionFactory;
+	const format = module?.errors?.format;
+	const problemType = module?.errors?.problemType;
 	const hasDefaults = JSON.stringify([schema, module?.schemas]).includes(
 		'"default"',
 	);
@@ -154,7 +156,7 @@ export const compile = (
 			Error.stackTraceLimit = 0;
 
 			try {
-				return new AtaValidationException(errors);
+				return new AtaValidationException(errors, format, problemType);
 			} finally {
 				Error.stackTraceLimit = limit;
 			}

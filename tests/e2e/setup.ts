@@ -10,6 +10,8 @@ export interface Response {
 	status: number;
 	// oxlint-disable-next-line typescript/no-explicit-any -- response bodies are asserted field by field
 	body: any;
+	/** Response `content-type`; not enumerable, so `toEqual({ body, status })` ignores it. */
+	readonly type: string | null;
 }
 
 export interface Client {
@@ -45,10 +47,17 @@ export const boot = async (
 		const res = await fetch(url + path, init);
 		const text = await res.text();
 
-		return {
-			body: text ? JSON.parse(text) : undefined,
-			status: res.status,
-		};
+		let body: unknown = text;
+
+		try {
+			body = text ? JSON.parse(text) : undefined;
+		} catch {
+			// Not JSON (a file, a plain string): keep the text.
+		}
+
+		return Object.defineProperty({ body, status: res.status }, 'type', {
+			value: res.headers.get('content-type'),
+		}) as Response;
 	};
 
 	return {

@@ -1,6 +1,6 @@
 import type { FormatChecker } from 'ata-validator';
 
-import type { AtaExceptionFactory } from './errors';
+import type { AtaErrorFormat, AtaExceptionFactory } from './errors';
 
 /** Request source a schema validates. */
 export type AtaSource = 'body' | 'query' | 'params' | 'headers';
@@ -46,13 +46,29 @@ export interface AtaModuleOptions {
 	defaults?: Partial<Record<AtaSource, AtaValidationOptions>>;
 	/** How validation failures are reported. */
 	errors?: {
-		/** Shape of the 400 response. Only `'ata'` for now. */
-		format?: 'ata';
+		/** Shape of the 400 response body; see {@link AtaErrorFormat}. Defaults to `'ata'`. */
+		format?: AtaErrorFormat;
+		/**
+		 * `type` of a `'problem+json'` body: a URI that identifies the problem, e.g.
+		 * `'https://api.example.com/problems/validation'`. Defaults to `'about:blank'`.
+		 */
+		problemType?: string;
 		/** Replaces `AtaValidationException`; see {@link AtaExceptionFactory}. */
 		exceptionFactory?: AtaExceptionFactory;
 	};
+	/** Defaults for `@Returns`. */
+	returns?: AtaReturnsOptions;
 	/** Schemas available to `$ref`, by `$id`. */
 	schemas?: Record<string, object> | object[];
 	/** Custom `format` checkers, e.g. `{ cpf: (value) => isCpf(value) }`. */
 	formats?: Record<string, FormatChecker>;
+}
+
+/** Options for `@Returns`, per handler or as `AtaModule.forRoot({ returns })`. */
+export interface AtaReturnsOptions {
+	/**
+	 * Whether the response is validated after stripping: `true`, `false`, or `'dev'` (the default) to validate only
+	 * when `NODE_ENV` is not `'production'`. Stripping always happens.
+	 */
+	validate?: boolean | 'dev';
 }
