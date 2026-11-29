@@ -1,6 +1,6 @@
 {
 	"name": "ata-nestjs",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "NestJS validation, DTOs and response contracts on compiled JSON Schema, powered by ata-validator.",
 	"keywords": [
 		"ata-validator",
