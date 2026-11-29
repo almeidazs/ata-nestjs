@@ -8,7 +8,7 @@
 
 <p align="center">
   Write the schema once. Get the type, the runtime check and the contract from it.<br/>
-  <strong>3x faster than nestjs-zod. Up to 60x faster than class-validator.</strong>
+  <strong>3x faster than nestjs-zod. Up to 90x faster than class-validator.</strong>
 </p>
 
 <br/>
@@ -151,27 +151,28 @@ export class AppModule {}
 
 <h2 align="center">Performance</h2>
 
-<p align="center">The same requests, verified to do the same work, on Node.js 24:</p>
+<p align="center">The same requests, verified to do the same work, on Bun 1.4:</p>
 
 <div align="center">
 
 | | ata-nestjs | nestjs-zod | class-validator |
 | --- | ---: | ---: | ---: |
-| Flat body | **146 ns** | 3.0x slower | 62x slower |
-| Nested body, 20 items | **3.2 µs** | 2.7x slower | 37x slower |
-| Query with coercion | **109 ns** | 3.6x slower | 58x slower |
-| 400 with 4 errors | **1.9 µs** | 5.7x slower | 8.1x slower |
-| `@Returns`, 20 users | **2.8 µs** | 1.9x slower | 91x slower\* |
+| Flat body | **157 ns** | 2.9x slower | 82x slower |
+| Nested body, 20 items | **3.3 µs** | 2.8x slower | 59x slower |
+| Query with coercion | **122 ns** | 3.4x slower | 96x slower |
+| UUID route param | **89 ns** | 1.9x slower | 45x slower |
+| 400 with 4 errors | **1.2 µs** | 3.6x slower | 16x slower |
+| `@Returns`, 20 users | **2.8 µs** | 3.7x slower | 155x slower\* |
 
 </div>
 
 <p align="center">
   Through a full Nest app, valid requests run at the speed of no validation at all,<br/>
-  with 3.8x the throughput of class-validator on nested bodies and 1.6x on 400s.
+  with 7.8x the throughput of class-validator on nested bodies and 2.1x on 400s.
 </p>
 
 <p align="center">
-  * class-transformer with <code>excludeExtraneousValues</code>. Methodology and full tables in <a href="./benchmark">benchmark/</a>.
+  * class-transformer with <code>excludeExtraneousValues</code>. Node.js numbers, methodology and full tables in <a href="./benchmark">benchmark/</a>.
 </p>
 
 <br/>
